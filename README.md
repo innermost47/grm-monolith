@@ -2,115 +2,41 @@
 
 # GRMi Monolith
 
-**Powered by Global Relational Model**
+**Four instruments in one room, built from physical models.** A string moves a bridge, a breath sets a reed in motion, and a drum can answer a phrase played on a guitar. GRMi Monolith uses the [Global Relational Model](#the-grm-network) to connect the instruments, their materials and the gestures that play them. It runs as a standalone application or a plug-in and needs no sample library.
 
-*GRMi: Global Relational Model, with the i of innermost47. No tie with the Groupe de Recherches Musicales: any resemblance is purely acousmatic.*
+[Download the latest release](https://github.com/innermost47/grm-monolith/releases/latest) · [User guide](https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/) · [Build from source](#build-instructions) · [License](#license)
 
-**An ensemble of physical instruments that listens to whoever plays.** GRMi Monolith began as a synthesizer. It is now a place to play,
-write, perform and record music, where every sound comes from matter and from a gesture. No samples are required.
+![Evening raga in Overview with sitar, tanpura, dayan and bayan above their four sequencer tracks](docs/guide/overview.png)
 
-* **Instruments made of matter.** Four bodies at once, struck, plucked, bowed, blown, shaken or sung, that ring together in one room: strings, bars, heads, bells, plates, tubes, a vocal tract. Each obeys its own laws, and a GRM network solves its fundamental, its impedance and how much energy it shares with the others. Hands, bows, lungs, mouths and vocal folds are modelled too.
-* **An ensemble that listens.** With [Feel](#sequencer), the tracks follow the artist, on the keys, on a guitar or in front of a microphone: they grow with the phrase, keep its momentum, take up its rhythm, answer it when it stops, then settle.
-* **Music written by hand.** Four tracks, 64 scenes, steps, and four rolls: piano, drone, strings, and Paint, where a melody is drawn with a brush and can move like a snake. The dice find ideas in the key of the piece and leave room for what already plays.
-* **From the first idea to the take.** Live instruments and voices come in through four audio inputs and share the room. The Standalone keeps projects, plays in time with others through Ableton Link and MIDI clock, [records the master and edits the take](#recording-and-editing-a-take).
+## First session
 
-Start with Piano, Sitar, Tabla, Didgeridoo or Man Singer, open one of the [songs to begin with](#songs-to-begin-with), or build an instrument from scratch.
+1. Open **Home → Demos** and choose **Evening raga**. The Standalone starts playing. In a DAW, start the host transport.
+2. Open **Focus**, choose **Alpha** and switch on the hand above the sitar. Pluck one string, then sweep across several. Switch the hand off to adjust the instrument on the drawing.
+3. Open **Feel** and enable it for **Gamma**, the dayan. Play softly, then more firmly. Watch the green petal as the drum responds. Turn **Feel** off to hear the written part again.
+4. To keep the performance in the Standalone, open **Mixer → Master** and press the round record button. Press it again to finish the take. In a DAW, record the plug-in output on an audio track.
 
-For Windows, macOS and Linux: Standalone, VST3, CLAP, AU (macOS) and LV2 (Linux). Built on [cppgrm](https://github.com/innermost47/cppgrm) and [JUCE](https://juce.com).
+| Platform | Standalone | Plug-in formats |
+| --- | --- | --- |
+| Windows | Audio recording and window capture | VST3, CLAP |
+| macOS | Audio recording | VST3, CLAP, AU |
+| Linux | Audio recording | VST3, CLAP, LV2 |
 
-Free software under the AGPL-3.0.
+This guide follows the source on this branch. See the [release notes](RELEASE_NOTE.md) for changes and known issues. The latest published build may have a different set of features.
 
-![GRMi Monolith playing a sitar phrase over a tabla pattern](docs/screenshot-0.6.4.png)
+## Find a control
 
-## User Guide
+The left edge of the window switches between **Overview**, **Focus**, **Gestures**, **Feel**, **Room** and **Look**. **Sequencer**, **Keyboard**, **Mixer** and **Mapping** open panels alongside the current view.
 
-[https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/](https://lab.anthony-charretier.fr/en/instruments/grm-monolith/docs/)
-
-## Recent releases
-
-### [0.6.4](https://github.com/innermost47/grm-monolith/releases/tag/v0.6.4)
-
-- Hear the player: the [didgeridoo](docs/DIDJ-SOLVED.md) and the singers have lungs, a mouth with six organs, and lips or vocal folds that act on the air around them. **P** bursts the lips open and **Call** howls up to four octaves above the drone.
-- Let players [breathe](#breath): every wind instrument and singer spends its air, stops for a breath or breathes in time with the tempo.
-- Play 26 new [factory sounds](#sounds-templates-and-projects): hand drums struck by a hand with one stroke per key, small bells, ten flutes, guzheng, sarod, singers and throat singing.
-- Draw or record **phrases** with notes of any length and one curve per knob, start from ready-made shapes, and add three **step curves** to each track.
-- Split or layer the keyboard with a key range and an octave per module. The pitch wheel, the modulation wheel and aftertouch work on every module that holds a note.
-- Let a module play when its key comes back up (**On release** in its settings): the speed of the lift sets the stroke. Or delay its answer by up to 200 ms, by a fixed time or the later the softer.
-- Tune each of the twelve notes with the **Tune** strip, up to five commas either way (a comma is a 53rd of an octave, 22.6 cents). Held notes, the sequencer and the sympathetic strings follow.
-- Switch a module or the **Room** off. Click the **Key Dist** graph to give each module its own distance curve and phase, and use the **Dry** / **Room** button of a mixer strip to let its separate output carry the room.
-- A preset change releases the previous notes at once, a silent instrument rests, and every knob can learn a MIDI controller.
-- Older sounds are converted. Those that use Lips, a sung vocal tract or a strike change on purpose.
-
-### 0.6.3
-
-- Start with four [factory presets](#sounds-templates-and-projects) by Anthony Charretier. Save one to make a personal version.
-- Play a sitar with pre-bent attacks, keyboard meend, open-string ornaments, chikari rhythm strings and tarab sweeps. [Keyboard gestures](docs/SITAR-MEEND.md#keyboard-voicing) · [Chikari](docs/SITAR-01.md) · [Tarab](docs/SYM-RAGA.md)
-- Let a four-string tanpura play a repeating drone. Its jawari thread and automatic strokes are adjustable independently of the melody. [Bridge model](docs/STR-11B.md) · [Timing study](docs/ROUTE.md)
-- Route keyboard and sequencer input separately. Set meter, triplets and standalone tempo per pattern, queue individual tracks and hold drones across loops. Synchronized LFOs support triplets too.
-- The standalone window remembers its size and full-screen state. The interface scales with Windows display settings.
-
-### 0.6.2
-
-- Select **Pluck**, then open the **Pluck** button to choose a finger pad, fingernail, steel mizrab, nylon pick, glass blade, brass blade or Mylar ribbon. Each tool works on any body. **Classic** keeps the original pluck.
-- Adjust a pick's **Free length** to change its elastic release. On strings, change **Contact width** to soften the upper partials. The GRM solves tip stiffness, inertia and release time from the selected design.
-- The **String** row replaces Snares on keytracked strings. **Jawari** adjusts the curved bridge from flat to steep, with the original geometry at 1×. Select Sitar or a bridge with jawari under **Body**. With Lips, use the String tab in the lower row.
-- Existing sounds retain their pluck and jawari settings. The finger and pick designs, assumptions and sources are documented in [PLUCK](docs/PLUCK.md) and [STR-11B](docs/STR-11B.md).
-
-
-### 0.6.1
-
-- Bend sitar notes with the **MIDI pitch wheel**: pushing it up pulls the played string sideways along its parda, the way a meend does. The note rises slowly then faster, up to the largest pull a player can make on that note. The wheel only moves the keys you are holding: a released note keeps its pitch. Open strings and sympathetic strings are never pulled.
-- Sing without breath: the **Voice** exciter now has a Choir, a Solo and an **Overtone** style, a solved aspiration level, and a continuous **Harmonic** knob beside **Vowel** that picks which harmonic of a held note the vocal tract rings on. Sounds saved before keep their former voice.
-- **Harmonic** is an LFO target. Older sounds keep their LFO-to-LFO routing.
-
-### 0.6.0
-
-- Play a **piano built from its wires**: 88 keys with one to three coupled wires, a shared ribbed soundboard, a felt hammer, partial dampers with a continuous pedal and sympathetic strings. The lid, the player's side and a soundboard solo are in **Strings**. Its strings also go on another body, or in another matter.
-- Pick a **String Set** (classical guitar, violin, wire harp or sitar) with its published tensions and lengths. Notes choose their string and fingering, or fix a **String Number**.
-- Choose a **String Bridge**: guitar, sitar jawari or both. The jawari contact is one-sided and never adds energy.
-- The safety net isolates a body with negative loss before the bridge spreads it.
-
-### 0.5.3
-
-- Play **Lips** on any body. Shape the breath into vowels, sing over a drone and switch registers.
-- Chain **eight LFOs per module**. Modulate the speed or depth of another LFO and choose between stepped and smooth sample and hold.
-- Place notes in the room by pitch with **Key Dist**, **Depth** and **Phase**.
-- Undo and redo edits across sounds, patterns and MIDI mappings. In a DAW, the host keeps its Save shortcut.
-- MIDI pattern loops stay on the beat when a DAW rounds a launch note one sample past the grid.
-
-### 0.5.2
-
-- **Live pattern launch** queues the selected pattern until the next measure while playing. Its border blinks gold while pending; click it again to cancel. When stopped, pattern changes are immediate.
-- Each step has three vertical bars for velocity, the exciter's drive point and its hardness control; the last two labels adapt to the selected exciter, with full names available on hover. Previously, only velocity was editable per step. Right-click the drive-point lane to restore the module setting or the hardness lane to restore velocity-shaped hardness.
-- The sequencer's step and note cells are slightly shorter to leave more room beneath them.
-- The four Snare controls fit on one row, keeping **Level** visible.
-
-### 0.5.1
-
-- Patterns that use the same preset share edits immediately, including unsaved edits. Saving from any of them updates that preset for every linked pattern. Selecting a pattern updates the interface and preset list without changing the sound of the pattern currently playing in the DAW.
-- Pattern launch can retrigger from anywhere in a measure, including for patterns shorter than one bar.
-- The sequencer playhead is hidden in **Keys play notes** mode. In a DAW, the **Host Playing** indicator follows the transport, including loop boundaries and stops between notes.
-- Each module has a **Sequencer** switch. Off, or with its track stopped, nothing that is written in its roll or its steps reaches the sound: not a note, not a curve, not a breath. The keys play it alone; with **Keys sing the words** they still sing the text of its Voice roll, and without it they only give the pitch. A syllable is said whole, however short its note: what is left of it is hurried when the next one comes, which stays clear and on time.
-- Each module has a **Keyboard** switch for keyboard mode. A module with Keyboard off can resonate sympathetically; its LFO, selected target and modulation ring are disabled while off, while sequencer triggering remains independent.
-- Each module has a signed **Key Spread** control, initially set to +15%, for stereo placement by note. It works with keyboard and sequencer notes, can be reversed independently per module, and does not affect the room.
-- LFOs can optionally sync to the BPM, with divisions from 8 bars to 1/32; with sync off, the rate remains in hertz. The speed knob has tick marks and displays its current rate or division above it. Tune controls show octave labels (0, ±1, ±2) and have firm detents at each octave. Compact **KT** and **KB** labels keep the Keytrack and Keyboard switches aligned on one row.
-- Keyboard velocity shapes each note's exciter hardness and response without changing notes already ringing; the velocity contribution stays within the module's Hardness setting.
-- Released strings ring more naturally with the damper open, and the sustain pedal can hold their decay. Per-voice compression reduces new notes' effect on the high harmonics of notes already sounding.
-- Closing the processor clears active audio state before another DAW session opens. MIDI Learn reserves 256 parameter slots for the current 145-parameter registry.
-
-## Video demo 
-
-[![GRMi Monolith VST - 0.6.3 factory presets video demo](https://img.youtube.com/vi/Swc7jrR1aAU/maxresdefault.jpg)](https://www.youtube.com/watch?v=Swc7jrR1aAU)
-
-## The GRM Family
-
-* **[grm-core](https://github.com/innermost47/grm-core)**: the Global Relational Model and the research behind it.
-* **[cppgrm](https://github.com/innermost47/cppgrm)**: the relational solver engine, one single C++17 header with no dependencies.
-* **[pygrm](https://pypi.org/project/pygrm/)**: the same engine as a Python package for prototyping physical networks.
-* **[GRM Guitar](https://github.com/innermost47/grm-guitar-vst)**: a physically modeled guitar using a split-thread real-time architecture.
-* **[GRM Hand Pan](https://github.com/innermost47/grm-hand-pan)**: a physically solved handpan (D Kurd) with its own touch sequencer.
-
----
+| Task | Where to start |
+| --- | --- |
+| Choose or build an instrument | [Factory sounds](#sounds-templates-and-projects) · [Bodies](#bodies) · [Exciters](#exciters) · [Strings](#string-bodies) |
+| Play a part | [Hand drums](#hand-drums) · [Flutes](#flutes) · [Reeds](#reeds) · [Drones](#drones) · [Breath](#breath) |
+| Play or write a voice | [Speaking with the piano](#speaking-with-the-piano) · [Writing a song](#writing-a-song) |
+| Set up a keyboard | [Computer keys](#playing-with-the-computer-keyboard) · [Key ranges](#splitting-the-keyboard) · [Tuning](#tuning-the-scale) · [MIDI mapping](#midi-and-sessions) |
+| Write or perform a piece | [Sequencer](#sequencer) · [Steps and rolls](#steps-and-rolls) · [Feel](#feel) · [Modulation](#modulation) |
+| Connect other equipment | [Link and MIDI clock](#sync-and-controllers) · [Audio inputs and outputs](#room-and-output) |
+| Save or share the result | [Projects](#sounds-templates-and-projects) · [Record, edit, export or film](#recording-and-editing-a-take) · [Demos](#songs-to-begin-with) |
+| Explore the code | [Architecture](#architecture) · [Source tree](#finding-your-way-in-the-code) · [Tests](#tests) |
 
 ## Features
 
@@ -136,6 +62,8 @@ Each of the four modules (`ALPHA`, `BETA`, `GAMMA`, `DELTA`) is one body. Its mo
 
 ### String bodies
 
+![Focus on the sitar with the playable strings, body controls and keyboard ranges](docs/guide/focus.png)
+
 A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar or guzheng. The string pushes the bridge, the bridge moves the table over the air of its bowl, and the table sends the sound. The modes of the whole are solved from its sizes, its wood or its skin, never written beforehand. Each string loses what its matter and the air take, and the jawari of a sitar has a stretch of its curve for every fret.
 
 * Picking the strings of an instrument builds all of it: strings as measured, body, plectrum, and the place where it plucks.
@@ -149,7 +77,7 @@ A keytracked **String** can stand on a real body: sitar, tanpura, sarod, guitar 
 * **String / Body** goes from the string alone, as a pickup hears it, to what the body sends one metre away. **What it sends** draws its answer pitch by pitch, with the partials of your note standing on it.
 * The sympathetic and rhythm strings of a sitar or a sarod stand on the same bridge, and come with its strings. The keys below its melody pluck them.
 
-What is solved, the sources and the estimates: [String bodies](docs/STRING-BODIES.md).
+Model notes cover [string bodies](docs/STRING-BODIES.md), [picks and plucking](docs/PLUCK.md), the [jawari bridge](docs/STR-11B.md), [keyboard meend](docs/SITAR-MEEND.md#keyboard-voicing), [chikari](docs/SITAR-01.md) and [tarab](docs/SYM-RAGA.md).
 
 ### Hand drums
 
@@ -205,6 +133,8 @@ A duduk is not played alone: a second one holds the tonic under it. Any module c
 - The **Drones** shelf has a duduk with its *dam*, a Highland bagpipe with its tenor and bass drones ([The Met](https://www.metmuseum.org/art/collection/search/501474), [MIMEd](https://collections.ed.ac.uk/mimed/record/50279)), uilleann pipes with three ([Uilleann Obsession](https://uilleannobsession.com/faq.html)), a launeddas, and a shehnai with its *sur*.
 
 ### Breath
+
+The [didgeridoo study](docs/DIDJ-SOLVED.md) follows the air from the player’s lips to the bell.
 
 Whoever blows or sings a module has one pair of lungs, whatever they play: a phrase spends their air, two notes at once spend it faster, and a pause gives it back, as fast as somebody breathes in and no faster. While nobody plays they breathe quietly (1.78 s in, 2.17 s out). The ring on the card of the module always shows it. A choir has one pair for each singer.
 
@@ -274,7 +204,9 @@ The mode belongs to one module and is saved with it: the others keep their notes
 
 ### Writing a song
 
-The **Voice roll** of the sequencer writes what a voice sings, in any language, or in none: it only knows the sounds a mouth can make. Load **Singer with Words**, or give any singer the **Singing words** style.
+![Voice roll with syllables on the notes, the sounds beneath them and the mouth position for the selected syllable](docs/guide/voice.png)
+
+Load **Singer with Words**, or choose **Singing words** on a singer. Open the **Voice roll**, add a few notes and select **Words** beside the mouth to enter a line. Each note takes one syllable. Select **Mouth** to adjust how the singer pronounces it.
 
 * **The words**: double-click a note, or press Enter, and type its syllable. A **space** goes to the next word on the next note, a **hyphen** keeps the same word going, an **underscore** holds the vowel over one more note. Paste a whole line and it spreads note by note; words that have no note yet wait after the last one, and a new note takes the first of them. A click elsewhere writes a note, as in the piano roll.
 * **When it is heard**: the vowel falls on the note and its consonants come just before, as singers do. Notes that touch are sung on one breath, and the voice slides from one to the next. Between notes that do not touch, the word ends and the voice rests.
@@ -302,7 +234,9 @@ The same settings choose when a module answers. **On release**, it plays as its 
 
 ### Tuning the scale
 
-The **Tune** strip on the right moves each of the twelve notes by up to five commas either way (a comma is a 53rd of an octave, 22.6 cents). Keys, held notes, the sequencer and the sympathetic strings follow. Each module has its own scale: choose one by its name (a maqam, slendro, a historical temperament), or turn the notes by hand and save it.
+![Microtuning shown on the keyboard and on the corresponding notes of the piano roll](docs/guide/tuning.png)
+
+The **Tuning** strip on the right moves each of the twelve notes by up to five commas either way. One comma is a 53rd of an octave, about 22.6 cents. Keys, held notes, the sequencer and the sympathetic strings follow. Choose a scale or a temperament for each module, or tune its notes by hand and save the result.
 
 * **All**, under the letters of the modules, tunes the four of them at once. A scale, a tonic or a note that is changed there goes to every module, in one step that undo takes back. Opening it changes nothing: where the modules differ, a note shows three dots and the scale says **Mixed**. A letter goes back to one module.
 * **The colours of a scale.** A key or a note that its scale raises turns warm from above; one that it lowers turns cold from below, the more the further it goes, full at a quarter tone. They show on the keyboard, on the keys and the notes of the rolls, and on the names of the steps. The mouse on a key reads how many cents.
@@ -338,35 +272,42 @@ On the solver thread, cppgrm builds one relational network for the instrument: e
 
 For Lips, nothing is played back: the lungs push air through a throat left ajar into a mouth sealed at the lips, whose resonances cppgrm solves from the same measured shapes as the singers' (Story 2008) each time an organ moves. The lips are masses and springs that meet and part; the pressure of the mouth on one side and of the bore on the other push on them, and the flow they let through drives both. The highs of a didgeridoo come from there: from lips that shut sharply, from the bands the mouth lets out, and from what the open end of the bore radiates.
 
-### Room and output
+### Sync and controllers
 
 * **[Ableton Link](https://ableton.github.io/link/) (Standalone only)** shares tempo and beat phase with Link apps on the same computer or local network. Turn it on in **Home → Sync** or click **Link** beside the transport. Both switches follow the same session. **Link 0** means discovery is on and no other participant is connected. The number changes as peers join or leave. Link starts off each time Monolith opens.
 * **Play** starts immediately when alone. With peers, Play flashes until the next bar of the current time signature. Press it again to cancel. Enable **Start Stop Sync** in Home → Sync on each participating app to share subsequent Play and Stop commands. Otherwise each app starts and stops independently.
 * Change **BPM** from either app, even while stopped. With peers connected, the shared tempo takes precedence over scene tempos. Opening a project leaves the shared tempo alone. Tempos above 300 BPM are halved as needed to stay in range. Switching Link off keeps the playback position and restores the current scene's tempo. In plug-in formats the DAW controls synchronization.
 * **Home → Sync** in the Standalone sends MIDI clock while Monolith plays. Under **MIDI outputs**, select one or more physical or virtual ports. Set each receiver to external MIDI clock. **Send transport** adds Start, Continue and Stop. A receiver joining during playback gets a song position and Continue at the next sixteenth. The selection stays on this computer and reconnects when the same output returns. **Rescan** retries a busy port. In a DAW, the host handles synchronization.
 * Each module chooses what plays it, on its **Keys** page or in **Home**, **MIDI**: one MIDI channel or every one, and in the Standalone one controller, several, or every one. A keyboard can play the sitar while the pads of channel 1 play Beta and those of channel 2 play Gamma; the wheels, the pressure and the pedal of a controller only touch its own modules. **Last key** in Home reads the channel of a pad when it is hit. In a DAW, give each track its own channel.
+### Room and output
+
+![Room with four instruments and four audio inputs around the listener, wall materials and key distance controls](docs/guide/room.png)
+
 * Over the **Keyboard**, choose **Distance** and switch **Keys move them** on to spread Alpha, Beta, Gamma and Delta over the full MIDI range (0–127): each module sounds closest near the middle of its zone. Draw its curve with the mouse, or take a ready-made one (zone, narrow or wide zone, low or high keys near, always near), with its own phase and repeats. The graph shows the distances of active notes; pull the edge of the keyboard up for taller curves. The menu beside **Distance** gives the four curves at once (two hands, round the notes of an octave, near in the middle...) and keeps yours: **Save this layout...** makes it available in every project. In the **Room** view, **Depth** controls how far the modules recede and **Phase** shifts all four curves together, wrapping at the ends of the keyboard. Switch **Keys move them** off to return to the places the room gives them.
 
 * **Room**: a physical room. Choose the material of the walls, floor and ceiling (19 measured materials, Vorländer 2008) and how much of the floor is furnished; the room's size sets its volume. Its reverberation time per frequency band follows Sabine plus the absorption of the air (ISO 9613-1), rendered by a 16-line feedback delay network with Jot's per-band losses (accurate graphic equalizer, Välimäki & Rämö). Each module has its own **Distance** from the listener: direct sound delayed and attenuated by the air, and first- and second-order early reflections from image sources (Allen & Berkley 1979). The **Room** button of its panel switches it off: every module then leaves dry, at the level of its direct sound.
 * **Master stage**: gentle compressor, asymmetric tube-like saturation (warm second harmonic) and a soft ceiling: the output approaches 0.98 and **never clips**. A note at the default force peaks well below the compressor (about -20 to -7 dBFS depending on the body), so only very hard hits and dense chords lean into the warm saturation.
-* **No jumps**: changing a body while it rings (material, size, an LFO...) keeps the output continuous; the new body's own level comes with the next note.
+* **Changes under a held note.** The engine lets a ringing body decay while the next note takes the new settings. Some changes of body, size or vocal configuration can still produce a click. For critical takes, make these changes in a rest.
 * **Audio In 1 to 4** follow the other channels on the left of the mixer. Master sits alone on the right. Select an input strip, choose a mono source or stereo pair and adjust Gain, Pan, Distance and Compression. Compression blends in the same gain reduction as the instrument voices. They all start off. None adds a sequencer track.
   * Click the input name in the detail panel to rename the strip throughout the project, including the Room and Sympathy. A blank name restores the original label. DAW bus names stay fixed so the host can identify the physical routing.
   * On Windows, **Home → Audio → Audio system → ASIO** lists installed drivers under **Device**. Select the interface's native ASIO driver or an installed alternative such as ASIO4ALL. One driver handles both directions. **Inputs** enables the lines and **Driver control panel** opens the driver's own settings when available.
   * In the Standalone, choose the input device in **Home → Audio**. Up to 16 channels are available. Select a source in each strip and turn on **Monitor inputs** for all the strips. New and older projects without a saved route start with monitoring off. The project restores monitoring only when the driver, devices and active channels match. **No inputs** indicates an unavailable route. After a change, check both sources and choose **Confirm inputs** to authorise the new route. Save the project to keep that choice. Use headphones with a microphone to avoid feedback.
   * In a DAW that routes audio to instruments, enable the plug-in's Audio In buses, send tracks to them and select the corresponding bus and channels in the mixer. An unavailable channel stays silent.
   * Drag **1** to **4** in the Room to move the inputs independently of key distance. In **Sympathy**, choose an input and pull a connection to excite a module. Muting the strip hides its direct sound while the module keeps responding. New Empty projects start with every connection at zero.
-  * In the compact Sympathy panel the centre shows **In 1** or **In 2**. The selector keeps the full name. If a body's response grows rapidly or stays too loud, the affected input send fades out. It fades back after the input and response have both been quiet for half a second. The direct monitor remains independent, so a microphone can still feed back through speakers.
+  * The compact Sympathy panel abbreviates the selected input. The selector keeps its full name. If a body's response grows rapidly or stays too loud, the affected input send fades out. It fades back after the input and response have both been quiet for half a second. The direct monitor remains independent, so a microphone can still feed back through speakers.
 * **Multiple outputs**: besides the main mix, each module has its own stereo output (Alpha, Beta, Gamma, Delta), dry and panned, to process every body on its own channel in the DAW. The **Dry** / **Room** button of its mixer strip lets that output carry the room; the four module outputs exclude external audio inputs. Enable them in the host (in Bitwig, the device's chain outputs).
 * **Pans** start centred.
 * **Damper**: released notes are damped as much as the Damper knob says, from ringing freely to a piano damper. At low damper settings, strings ring naturally and can be held by the sustain pedal.
 * **Module switch**: the switch at the top of a module turns it on or off. Off, it keeps its body and its knobs. Picking a body switches it on.
 * **Folded modules**: in **Overview**, ON/OFF leaves the layout unchanged. **Empty** starts with all four modules open and only the first switched on. Click the column to open it, or fold any module with the small arrows under its settings: it goes on sounding, and its column shows its level. The session remembers which ones are folded.
 * **Module inputs**. Three small buttons under the drawing of each module, in **Overview**, say what plays it: the keyboard, its track of the sequencer, or both. With both off it only answers the other modules, by sympathy. Turning one off releases the notes it holds. The third button sets whether the body follows the notes or keeps its own pitch. The same switches are in **Focus**, under **Keys**.
+* **Playing over a stopped track.** Switch off **Sequencer** on the module or stop its track to play from the keyboard without the written notes, curves or breaths. **Keys sing the words** can still use the text of the Voice roll.
 * **Notes at once, breath and keys**. On the drawing of each module, under its power switch, small buttons choose how many notes it plays: one, one in legato, or chords; a string instrument can also play one note on each string, in legato or not. Where somebody blows or sings, a second column chooses their [breath](#breath). Another says what the keys are, where the instrument leaves the choice: on a struck head, **notes** or **pads**; on a flute, **finger holes**, **one pipe a note** or **one pipe, no holes**. The **Drum** and **Blow** pages say the same. The first three knobs of a card are always **Gain**, **Pan** and **Distance**.
 * In **Keys play scenes** mode, which exists inside a DAW only, MIDI keys launch scenes globally. The sequencer button of each module still decides whether it receives steps. Each scene and preset remembers its module inputs. Sounds saved before these inputs existed keep their keyboard setting, with the sequencer on.
 
 ### Modulation
+
+![Gestures showing the eight modulation slots of a didgeridoo and the targets assigned to five of them](docs/guide/gestures.png)
 
 Each module has **eight independent LFOs**. Tabs 1–8 select the LFO to edit. The others keep running. Choose sine, triangle, saw, square, **Chaos** for stepped sample and hold, or **Smooth S&H** for curved transitions between random values.
 
@@ -382,10 +323,14 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 
 ### Sequencer
 
+Each of the four instruments has a track. A project holds **64 scenes**, with **eight patterns per track** in each scene. A pattern can use steps or one of six rolls. The **speaker** button lets the artist hear notes as they are entered. Turn **Follow** off to edit a passage while playback continues elsewhere.
+
+#### Tracks and patterns
+
 * Four tracks, each open or folded on a line that shows its whole sequence, with its play, solo and mute buttons and the circle of its loop. The arrow and the name at the left of a track open it or fold it; the two buttons at the left of the scenes open or fold them all. When a single track is open, it follows the module you choose elsewhere; with several, or none, nothing moves. Tracks that have no room scroll.
 * **On a line**, click a cell to write a step: it strikes where the module strikes. Double-click a step to remove it. Its note, its force and its place are set on the open track. The line shows them: each step says what its circle says on the open track: the longer it is, the louder; its height is where it strikes, its colour how hard.
-* Each track has its own number of bars, up to eight. Each step has its own pitch and velocity. A normal note lasts one step. Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
-* **Bars of a track**: the circle at the right of a track turns with it and shows the bar you see. The buttons under it add a bar or take one away; the other tracks keep theirs, so a one-bar tabla can turn under a four-bar melody. Click a part of the circle to see that bar, right-click to repeat what is written or choose a length. **Lanes follow**, in the header, keeps the bar that plays in sight.
+* Step patterns hold up to eight bars and 128 steps. A meter with more than 16 steps per bar reduces the number of bars that fit. Each step has its own pitch and velocity. A normal note lasts one step. Three narrow per-step lanes control velocity, the exciter's drive point and its hardness independently. The last two labels follow the selected exciter, with full parameter names on hover; right-click to restore the module setting or velocity-shaped response.
+* **Bars of a track**: the circle at the right of a track turns with it and shows the bar you see. The buttons under it add a bar or take one away; the other tracks keep theirs, so a one-bar tabla can turn under a four-bar melody. Click a part of the circle to see that bar, right-click to repeat what is written or choose a length. **Follow**, in the header, keeps the bar that plays in sight.
 * **Place a note** by clicking a step: it is struck where you click, from one end of the body to the other. Drag it up or down to move the strike, sideways for its velocity; the wheel sets its hardness. Double-click removes it.
 * **Every track, or one alone.** The button that shows one thick line between two thin ones, in the header of the sequencer, goes from one to the other. Alone, a track has the whole panel: its roll, or its steps with their velocity, strike zone, hardness and three knobs of your choice under them; **A B G D** go from track to track. Until it has a roll, the cards of those its instrument can take stand there, each with what it is for; they are the same where every track is shown, and lie down where there is less height. A track whose module is off, and where nothing is written, says so and has the switch that wakes it. Overview and Focus leave the sequencer as it is: in Focus, the module that is shaped and the track that is written are two choices.
 * **Names**: each track shows the instrument of its module. Double-click the name, on the track or anywhere else it is shown, to call it what you want. The name is saved with the sound (preset, scene, project). Another instrument on the same module has its own name; leave the name empty to get the original one back.
@@ -395,12 +340,24 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 * **The dice** draw a pattern at random, on the steps or in a roll, where the curves stay. Under them, the root, then the scale and its mode: the modes of the major and the two minor scales, the pentatonic ones, a few others, and the ragas. The whole sequencer has one key, so that the tracks go together. The notes follow measured rules of melody: small steps round a centre, a question, an answer, and the root at the end. Rhythms are drawn on the strong places of the bar, or spread evenly like a tresillo or a samba. A drum goes from its deepest strokes to its lightest.
 * **What the dice draw** is chosen with the small sliders beside the key: a rhythm and its notes, the rhythm alone or the notes alone. The dice can listen to another track, and play in its silences or on its strokes, with notes that agree with those that ring there. A track can also follow the one it listens to: when that one is drawn, it is drawn again after it, as long as the two patterns play together (the same number, in the same scene). One undo brings everything back. The dice never ask, even over notes written by hand: undo gives them back.
 * **How intense the dice are**: a track that follows **Feel** is drawn as intense as Feel has it at that moment. Low, the next throw has few notes, soft, held, close to home. High, it has many, stronger, shorter, higher and further apart; a drum goes from its deep strokes to fills. What plays now does not move. Without Feel, the dice are the usual ones.
-* **Feel**: a track that follows what is played on the other modules and the inputs, never what is played on itself. The harder and busier the phrase, the firmer its strokes; when the musician stops, the momentum goes on for a while, then settles. Switch it on with the flower of a track, on the card of a module, or in the **Feel** view.
+
+#### Feel
+
+![Feel with the percussion modules listening to the sitar and tanpura, and four input controls around the flower](docs/guide/feel.png)
+
+For a guitar, microphone or other live source, select the input in the **Mixer**, then open **Feel**. Set **Threshold** above the idle noise and play a phrase. **Influence** changes how strongly the input leads. On the accompanying module, **Sensitivity** changes how much it responds. **Reaction** and **Afterglow** shape the rise and fall of the response.
+
+* Switch on **Feel** from the flower on a track, the module card or the **Feel** view. Each module responds to the other modules and audio inputs. Its own playing is excluded.
+  * **Learns the touch** adapts to the usual force and activity of each player. Turn it off to keep what the ensemble has learned.
+  * **Rests on the drone** lets the strokes settle just above a sustained drone when the leader pauses. With the switch off, the part returns to its written dynamics.
   * **Min**, **Middle** and **Max**, in the Feel view, hold each module where the artist wants it: how light its strokes may become, where they stand when the musician plays as usual, how firm they may become. All at 50 %, the part is played as it is written.
-  * The **Feel** view shows everything at once, as a flower: a petal for each module and for each audio input. The outline of a petal is how it answers, so its knobs shape it: **Level**, **Threshold**, **Curve** and **Tone** for an input, **Min**, **Middle** and **Max** for a module. **Influence** says how much whoever leads moves the others, **Sensitivity** how much whoever follows lets itself be moved. It fills up to where the strokes stand now. The gold line round the flower is the bar, the first beat at the top: each stroke is written there, as broad as it is firm, in the colour of who plays.
+  * Each petal represents a module or an audio input. Its outline shows the response settings and its fill shows the current level. The gold ring traces one bar, with the first beat at the top. Each stroke appears in the colour of the instrument that played it.
   * **Loose**, **Mirror** and **Answers** belong to a percussion that follows. **Loose**: how freely its hands land beside the grid, the way of the artist who leads. **Mirror**: how much of that rhythm comes into its own; a figure that comes back is taken up, twice as fast or half as fast, and the written strokes stay in place. **Answers**: when the phrase stops dead, how willingly it takes up that rhythm alone, then leaves the floor.
   * The matter of a petal is cut by the way the body of that instrument vibrates: another body, another figure. The same **ornament** stands on each track, in the circle of its bars, and wakes from its middle outwards as the energy rises.
-* **Tracks leave each other room**: whatever is thrown hears all the others. It plays less when they play a lot, in their silences between the beats, and out of their register. Thrown together, the most intense goes first.
+* **Space between parts.** The dice take the other tracks into account when choosing rests, register and rhythm. When several tracks are drawn together, the most intense goes first.
+
+#### Scenes and transport
+
 * **MIDI mode**, inside a DAW (automatable, never changed by a preset): **Notes** or **Scenes**, at the top, with what the keys do written beside. The keys play the instruments, or they launch scenes from C1. In the application the keys always play notes, and a pad launches the scene whose button it has [learned](#midi-and-sessions). With **Live** off, hold a key to launch its scene on the next step. Release and press it again to restart from step 1. A repeated note-on while the key is held keeps the scene running. Optional **Live** mode queues the next scene, or the next pattern of a track, for the next measure and can be cancelled by clicking the pending one again; while stopped, changes are immediate.
 * **Shared preset state**: scenes can reference different presets, and the knobs turned in one are turned at once in the others that use the same preset, on the same instruments, before saving. An instrument chosen in a scene is for that scene alone, and so is the **Key Distance** of the room: its switch, its depth, its phase and the curves of the modules. Saving from any linked scene updates the preset for all of them. Selecting a scene updates the panels and preset list without changing the sound of the scene currently playing in the DAW. In scenes mode, a scene's sound is switched at its launch point and solved in advance for a seamless change.
 * **Meter and tempo** belong to each scene. A new scene inherits the previous settings. Auto follows the DAW signature and bar position, with 4/4 as the default. Choose a signature to override it. The available meters span 1–6 over 2, 1–12 over 4 and 1–16 over 8 or 16. Unsupported host meters fall back to 4/4. The DAW always controls tempo. Standalone recalls each scene's BPM.
@@ -415,6 +372,11 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 * **Tune** knobs mark octaves and have a firm detent at each octave. In the snare section, all four controls, including **Level**, fit on one row.
 * **Slide**, as on a TB-303 but with no oscillator: light the **S** under a step to tie it to the next one. The note is not released and not struck again; the body glides to the next note (22 ms time constant, the 303's), changing its geometry on the way.
 * **Transpose** a whole track with - and + (shift: an octave). Notes are picked on a compact grid, one row per octave, that keeps the plugin window's scale in any host.
+
+#### Steps and rolls
+
+![Paint roll with a legato stroke, its animated sections and the tools for accents, force and hardness](docs/guide/paint.png)
+
 * **A roll from the start**: a track nobody has written in shows the cards of the rolls it can take, **Steps** among them, in the place of its steps. A click chooses one. Folded on its line, it keeps its steps, and a click there writes one. Another can be chosen at any time, and what is chosen stays from pattern to pattern and from scene to scene. A template, or the sound of a module, brings its own roll and is saved with it: strokes on steps, a didgeridoo on a line, a flute on keys. The notes already written stay as they are, and a roll that could not say them is left out.
 * **What plays a track**: click its piano. The first time, the cards ask how it is written; from then on the click opens its roll, and the menu at its left shows the cards again. Nothing written is lost by going from one to another. A blank pattern opens in the roll its track was in, from pattern to pattern and from scene to scene, until you choose another one there:
   * **Steps**: one stroke a step, in the lane. **Curves over them** opens the roll above the steps, for the curves of the knobs, and the steps go on playing.
@@ -424,7 +386,7 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
   * **Voice roll**: a syllable on each note. For a singer; words are heard with the **Singing words** style. See [Writing a song](#writing-a-song).
   * **Strings roll**: the four strings of a tanpura. Pull a stroke along its string for its moment, up or down for its force, and the gold line for the pace of the whole.
   * **Paint roll**: draw the music by hand, in the scale and the rhythm of the track. **Legato** joins the notes in one stroke, **Staccato** dabs one attack a cell. The other pencils touch what is there: **Force**, **Hardness**, crescendo and decrescendo, accents, ghost notes. **Animate** makes a stroke, or the stretch between its two pins, wave like a snake, woken by the strokes of its own instrument, and by those of the others when it follows them with **Feel**; the pitch waves with it. Drag a pin to move it.
-* **Phrases**: a phrase is written in a roll, in place of the four grids. A phrase holds notes of any length and one curve for each knob of the module (breath, lip tension, tongue, jaw, call, P, strike point, pan…), with no limit in bars. Overlapping notes ring together, as they would under a hand: the module's **Notes at once** (Focus, Keys) says which of them share a string. The button beside the lock makes one line of them instead, and they slide. Notes with a gap are attacked again. A note that fills the loop goes on without a new breath, and a string is struck again at each turn, unless its key was held down there while it was recorded.
+* **Phrases**: a phrase uses the roll of its track. A phrase can extend beyond the step grid. It holds notes of any length and a separate curve for each module control, including breath, lip tension, strike point and pan. Overlapping notes ring together, as they would under a hand: the module's **Notes at once** (Focus, Keys) says which of them share a string. The button beside the lock makes one line of them instead, and they slide. Notes with a gap are attacked again. A note that fills the loop goes on without a new breath, and a string is struck again at each turn, unless its key was held down there while it was recorded.
   * Choose what to draw in the menu next to the track's name; the notes and the other curves stay visible behind. Double-click adds a point or a note, a second double-click removes it. Drag to move, Alt-drag a line to bend it (or a note for its velocity), hold Ctrl to ignore the grid. The pencil draws freely.
   * **The next note is as long as the last one.** Pull a note to its length, and the ones written after it have the same, until another grid is chosen. None goes over the note that follows: it stops where that one begins.
   * Drag over the board to select. The right click cuts, copies, pastes, duplicates, splits and loops the selection. Two fingers on a touchpad, or the wheel, go up and down the notes; sideways, or with Shift, along time; with Ctrl they zoom on the pointer. A line at the edge marks the notes out of sight. The arrow at the right makes the editor taller.
@@ -443,9 +405,11 @@ Free rates range from 0.05 to 20 Hz. The small metronome beside the pace, in **G
 
 ### Recording and editing a take
 
-In the Standalone, what is heard can be recorded, listened to and edited without leaving the window. In a DAW, the host records.
+The transport’s **Record** button writes notes and gestures into a track. The round button in **Mixer → Master** records the stereo mix to an audio file in the Standalone. In a DAW, the host records the audio.
 
-* **Record**: open the **Mixer**, click **Master**, then the round button. Everything that leaves the master is recorded in stereo, without the metronome. The take is written while it is played: a power cut takes its last second and no more. While it runs, a red mark and its time stay in sight under **Master**, or on the mixer button when the mixer is closed.
+![Master recording an audio take with the waveform, elapsed time and Windows camera button visible](docs/guide/master.png)
+
+* **Record**: open the **Mixer**, click **Master**, then the round button. Everything that leaves the master is recorded in stereo, without the metronome. The recorder writes the file as the performance unfolds. While it runs, a red mark and its time stay in sight under **Master**, or on the mixer button when the mixer is closed.
 * **Format and folder**: WAV 24-bit, WAV 32-bit float or FLAC 24-bit, in the panel. Takes go to `Music/GRMi Monolith/Recordings`, one folder a project; choose another one in the panel or in **Home → Folders**.
 * **The takes** are listed beside the button, the newest first; the button at the right sorts them otherwise. Listen, rename (double-click or F2), edit, delete: a take that is deleted goes to the trash of the computer. The small scissors mark one that was edited, and the list plays it that way.
 * **Film the window**: the camera beside the round button films this window with what leaves the master, in an MP4 beside the takes (H.264 and AAC, 30 pictures a second, up to 2560 x 1440). A second click ends the film, and the panel opens its folder. Sound and pictures keep together, a take can be recorded meanwhile, and the film goes on when the window is covered, resized or shows another view. What is filmed is safe as it is made. The file keeps the size the window had at the start, so choose it first; menus and dialogs that open over the window are not filmed. Windows 10 or later, in the Standalone; not yet on macOS and Linux.
@@ -473,7 +437,7 @@ Sounds and templates open in the same browser: by category, or by typing a few l
 
 Another sound or another preset leaves the **Gain**, **Pan** and **Distance** that were turned where they are, and a double-click brings each of them back to what it came with. A singer with words takes up again the keys that were chosen for the last one: notes, a mouth or the words. A preset of your own comes back whole, as it was saved.
 
-**Init** restores the default sound. The factory templates are built in and never change: save one to keep your own version.
+**Init** restores the default sound. The 53 factory presets stay intact. Save a copy to keep a variation.
 
 | Factory sound | Starting point                                                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -507,10 +471,10 @@ Another sound or another preset leaves the **Gain**, **Pan** and **Distance** th
 
 For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 and 64 in turn. Use **Keys play notes** for the melody. In a DAW, choose **Keys play scenes** when the keyboard should launch scenes instead.
 
-Each of yours is a `.grmpreset` file under `GRMi Monolith/Presets` in the user application data folder (`Presets/Modules` for the sounds of one module), with its category inside, so that it can be shared as it is. Up to 0.6.4 the plugin was called GRM Monolith: its sounds and settings are copied to the new folder at the first start, and the former one is left as it is. Sessions saved in a DAW find the plugin under its new name. Templates leave the MIDI mode unchanged. The session remembers the selected template and the edited sound.
+The application stores each custom sound or template as a `.grmpreset` file under `GRMi Monolith/Presets` in the user application data folder. Single-module sounds live in `Presets/Modules`. Each file carries its category. On first launch, GRMi Monolith copies settings and presets from the former `GRM Monolith` folder, leaving the originals intact. Plug-in identifiers stay the same so older sessions can find the instrument. Templates leave the MIDI mode unchanged. The session remembers the selected template and the edited sound.
 
-- **Standalone** puts an asterisk beside the name of the project as soon as something is not in its file. Looking at another page or another scene, playing, Live and the metronome do not count, and neither does what you undo. Ctrl+S saves the project and asks where the first time. Closing the window with something unsaved asks: save, don't save, or cancel. What you refuse does not come back.
-- **If the application stops by itself** (a crash, a power cut, the end of the Windows session), nothing is lost but the last seconds: the session is kept each time you save, and every 20 seconds while you change something. The home then offers to resume it, and the asterisk tells that it is not in its file yet.
+- **Standalone** uses an asterisk beside the project name to indicate unsaved edits. **Ctrl+S** saves the project and asks for a location on the first save. Save explicitly before closing, especially after editing steps. The close dialog offers **Save**, **Don’t save** and **Cancel** when the application detects changes.
+- **Recovery.** The Standalone keeps a session snapshot on save and periodically while editing. After an interruption, check **Home** for **Resume unsaved session**. Changes made after the last snapshot may be missing.
 - **In a DAW**, Ctrl+S stays with the host and there is no asterisk: saving its session preserves everything.
 
 ### The first visit
@@ -519,7 +483,9 @@ The first time the window opens, a minute behind the curtain: a short visit of t
 
 ### Songs to begin with
 
-**Home**, **Display** sets the size of the window and hides the tooltips for whoever knows the place by heart; a knob that is grey goes on saying why.
+**Home → Display** controls window size, full screen where available and tooltips. A disabled knob still explains why. **Look** changes the appearance of the project. **Ask before deleting** controls confirmation for individual notes, steps and curve points. Larger deletions still ask.
+
+![Home with the six editable demos, from Evening raga to Prelude in E minor](docs/guide/home.png)
 
 **Home**, **Demos** holds six songs written for the engine, phrases, strokes and breath included. One click puts a song in the window, and everything in it can be opened and changed; taken again, it is as it was. In the Standalone it starts by itself, in a DAW the DAW starts it. What the window held is never replaced without a question.
 
@@ -538,12 +504,26 @@ The songs are written by the scripts of `tools/demos`, note by note.
 
 ### MIDI and sessions
 
+![Mapping panel showing one controller linked to two knobs with separate ranges, and a pad assigned to Play](docs/guide/mapping.png)
+
 * **MIDI Learn** is saved with the session. Right-click a knob, choose MIDI Learn, then move a controller or play a note. Do it again with another one, on the same device or on another: both move the knob, and the last one that moves has it. The same controller can also be learned by as many knobs as wanted. The label under the knob shows the first of its controllers and how many more there are; the menu names each with its channel and its device, and forgets them one by one. Notes set knobs by velocity and return them to minimum on release, without playing a musical note. In a DAW, which does not say which device speaks, the channel tells two controllers apart. An unplugged device keeps its links, and a new project begins with none.
 * **Every link at a glance**: **Mapping**, in the bar on the left, opens a panel at the side of the window, which lives on beside it. All that can follow a controller is lit; what does already says which. A click on one, then a move of a control or a hit on a pad, links the two; a second click or Escape gives up. The panel lists the controls one by one, with all that each moves. A control that moves lights its card, or says that it moves nothing yet. Each link of a knob has a **min**, a **max** and **Invert**, so that one controller can open a knob while it closes another. The menu of a control puts another in its place, hears it from another device or from any, or forgets it. In a DAW it all works the same, without the names of the devices.
 * **Mappings for every project**: the name at the top of that panel saves the whole mapping, ranges included, takes one back in any project, and can give it to every new one. Each is a file in the folder of the presets. On another computer, controllers are recognised by their name.
 * **Lights on the pads** (application only): a pad that presses a button lights up with it, whoever pressed it, and blinks while it waits for its bar. Most controllers light a pad when its own note is sent back: that is what the application does by itself. For the others, **Pad lights** in the same panel holds the message, written in hexadecimal with a few letters for what changes from a pad to the next, and the value each module gives it, often a colour. A message can be saved under a name; the one of the Arturia MiniLab mkII, as its users have read it, is there already. Nothing is sent in the thread of the sound, and the pads are left dark when the application closes.
 * **Pads that press buttons**: right-click Play, Rec, the play button of a track, its Rec button, its dice or those of the whole sequencer, a page of scenes (A to D) or a scene, choose **Learn as Latch** or **Learn as Trigger** where available, then hit a pad or move a controller. Once linked, selecting a mode keeps the pad. **Learn another** adds a pad and keeps the mode: a button may have several, and as a trigger it is let go with the last one. Escape cancels learning. From then on that pad presses the button and plays no note. In the same menu, **Latch** turns the button over at each hit and **Trigger** keeps it on for as long as the pad is held. Dice in Latch draw new notes at every loop until the next hit; in Trigger, once a hit. A scene pad picks one of the sixteen scenes of the page that is shown. It all goes on with the window closed.
 * The whole state (parameters, sequencer, MIDI mappings) is saved and restored by the host; sessions from 0.1 are read.
+
+---
+
+## The GRM Family
+
+*GRMi stands for Global Relational Model with the i of innermost47. The project has no affiliation with the Groupe de Recherches Musicales.*
+
+* **[grm-core](https://github.com/innermost47/grm-core)**: the Global Relational Model and the research behind it.
+* **[cppgrm](https://github.com/innermost47/cppgrm)**: the relational solver engine, one single C++17 header with no dependencies.
+* **[pygrm](https://pypi.org/project/pygrm/)**: the same engine as a Python package for prototyping physical networks.
+* **[GRM Guitar](https://github.com/innermost47/grm-guitar-vst)**: a physically modeled guitar using a split-thread real-time architecture.
+* **[GRM Hand Pan](https://github.com/innermost47/grm-hand-pan)**: a physically solved handpan (D Kurd) with its own touch sequencer.
 
 ---
 
@@ -556,7 +536,7 @@ The songs are written by the scripts of `tools/demos`, note by note.
   +-- Audio thread (processBlock) --------------------------------------+
   |  StepScheduler: step boundaries on their exact sample              |
   |  block rendered in ranges split at every MIDI event and step        |
-  |  Engine: 8-note polyphony (+ fading spares) and a sequencer voice    |
+  |  Engine: 8 live voices, 16 shared track voices and fading spares    |
   |    ModularVoice: 4 ResonatorBanks, their ExciterRacks, LFOs,        |
   |                  SympatheticCoupling                                 |
   |  RoomDSP -> OutputStage                                             |
@@ -571,7 +551,7 @@ The songs are written by the scripts of `tools/demos`, note by note.
   +---------------------------------------------------------------------+
 ```
 
-The audio thread never allocates and never locks (checked by the test suite).
+The engine tests check for allocations during playback. A triple buffer passes solved models to the audio thread without locking.
 
 ### Finding your way in the code
 
@@ -640,29 +620,31 @@ holds forty files at most: past that it is several subjects (checked by the test
 
 * **CMake 3.22+**
 * **Git**
-* A **C++17** compatible compiler:
-  * Windows: **Visual Studio 2022** (Desktop development with C++) or MSVC Build Tools + Ninja
-  * macOS: **Xcode 13+** / Clang
-  * Linux: **GCC 9+** or **Clang 10+** (with ALSA, X11, and FreeType packages)
+* A **C++17** compiler for the engine. The Windows capture sources also require **C++20** coroutines.
+  * Windows requires **Visual Studio 2022** with Desktop development with C++ and the Windows SDK, or equivalent MSVC Build Tools.
+  * macOS builds use Xcode and Apple Clang.
+  * Linux builds use GCC or Clang. The [build workflow](.github/workflows/build.yml) lists the development packages used on Ubuntu.
 
 CMake automatically fetches [cppgrm](https://github.com/innermost47/cppgrm), [JUCE](https://juce.com), the CLAP extensions, [LAME](https://lame.sourceforge.io) and [Ableton Link 4.1.1](https://github.com/Ableton/link/tree/Link-4.1.1) with its Asio submodule. Only the Standalone and its Link integration test use the Link SDK.
+
+The commands below build the development branch. To build a published version, replace `dev` with its release tag. Add `-DGRM_BUILD_TESTS=OFF` to the configure command for an application and plug-in build without the test targets.
 
 ### Windows (Visual Studio 2022)
 
 ```bat
-git clone https://github.com/innermost47/grm-monolith.git
+git clone --branch dev https://github.com/innermost47/grm-monolith.git
 cd grm-monolith
-cmake -B build -G "Visual Studio 17 2022"
+cmake -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
 ### Linux & macOS
 
 ```sh
-git clone https://github.com/innermost47/grm-monolith.git
+git clone --branch dev https://github.com/innermost47/grm-monolith.git
 cd grm-monolith
 cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j
+cmake --build build --parallel 2
 ```
 
 ### Build Artifacts
@@ -670,15 +652,18 @@ cmake --build build -j
 * **VST3**: `build/GrmMonolith_artefacts/Release/VST3/GRMi Monolith.vst3`
 * **CLAP**: `build/GrmMonolith_artefacts/Release/CLAP/GRMi Monolith.clap`
 * **LV2** (Linux): `build/GrmMonolith_artefacts/Release/LV2/GRMi Monolith.lv2`
-* **Standalone**: `build/GrmMonolith_artefacts/Release/Standalone/GRMi Monolith.exe`
+* **AU** (macOS) `build/GrmMonolith_artefacts/Release/AU/GRMi Monolith.component`
+* **Standalone** in `build/GrmMonolith_artefacts/Release/Standalone/`. The file is `GRMi Monolith.exe` on Windows, `GRMi Monolith.app` on macOS and `GRMi Monolith` on Linux.
 
 ### Tests
 
 ```sh
 cmake --build build --config Release --target GrmMonolithTests
 build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --skip-golden  # run without local audio references
-build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --record   # record new golden renders
+build/tests/GrmMonolithTests_artefacts/Release/GrmMonolithTests --skip-golden --only FeelEar
 ```
+
+On Windows the executable has an `.exe` suffix. The engine suite and the UI tests are separate targets. For example, `cmake --build build --config Release --target GrmMappingUiTests` builds the controller mapping test. The [build workflow](.github/workflows/build.yml) compiles and packages all three platforms and runs the engine suite on Windows. The [release workflow](.github/workflows/release.yml) uses the same checks before publishing.
 
 The suite checks the bodies against their reference ratios, the GRM solution against the bodies' laws, the
 exciters (pitch, sample-rate independence), sympathy (resonance, stability of every pair), the sequencer's
@@ -686,7 +671,7 @@ sample accuracy, scenes (bank, MIDI retriggering, Live launches and a sound per 
 real-time path (no allocation, lock-free exchange), the room (reverberation time against Sabine, echo density,
 materials, early reflections), the output stage (never full scale), the membrane's deep bass, the snare wires,
 the shaker's grains, that every greyed knob is inaudible and every named one heard, user presets, the update
-check, and golden renders of the whole engine. Golden renders are local (`tests/golden`, not versioned).
+check, and golden renders of the whole engine. Golden renders are local (`tests/golden`). The `--record` option writes a new reference set. Keep a copy of existing references before replacing them.
 
 ---
 

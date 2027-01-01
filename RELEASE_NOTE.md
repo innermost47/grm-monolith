@@ -1,101 +1,103 @@
-# GRM Monolith 0.6.4 — Players with lungs, lips and hands
+# GRMi Monolith 0.7.0 — An ensemble that listens, sings and records
 
-This release gives the instruments someone to play them. A person breathes,
-sings, buzzes their lips or strikes with a hand, and the sound comes from
-that person and the instrument acting on each other. No samples are played
-back. The factory library grows from 4 sounds to 30.
+A guitar phrase can lead the drums. A line of text can become a vocal part.
+A performance can go from the first note to an edited stereo recording
+inside the Standalone. GRM Monolith now carries the name **GRMi Monolith**.
 
-Start with **Factory / Didgeridoo**. Hold a low C, turn **Tongue** and
-**Height** on the **Mouth** page, then switch **Toot** on and off.
+**Try it first.** Open **Home → Demos → Evening raga**. In a DAW, start
+the host transport. Open **Feel**, enable it on the dayan and play the
+sitar. Leave a gap at the end of a phrase and listen for the drum’s reply.
 
-![A sitar phrase over a tabla pattern](https://github.com/innermost47/grm-monolith/raw/v0.6.4/docs/screenshot-0.6.4.png)
+![Evening raga in GRMi Monolith with four instruments and their tracks](https://github.com/innermost47/grm-monolith/raw/v0.7.0/docs/guide/overview.png)
 
-## A didgeridoo from the lungs to the bell
+## Start a project
 
-- Two lips buzz between the air of the mouth and the air of the tube. The
-  highs, the changes of colour and the toots all come from that.
-- **P** shuts the lips. The pressure builds up, then bursts into the tube
-  when you let go. Draw it in a phrase to play rhythms.
-- **Call** sings over the drone. **Pitch** now goes up to four octaves
-  above it, for dingo howls and barks.
+**Home** brings together recent projects, six editable demos, audio and
+MIDI devices, sync and folders. A sound saves one instrument. A template
+saves the ensemble and its room. A project also keeps the tracks, scenes,
+mix and appearance. Search the library by name or category and load a
+sound into a single module.
 
-## Singers
+## Play together
 
-- **Man Singer**, **Woman Singer** and **Children Choir** have lungs, vocal
-  folds and a mouth. **Jaw**, **Tongue**, **Height**, **Lips**, **Larynx**
-  and **Velum** shape the vowel, and each one can follow an LFO or a phrase.
-- Solo singers and choirs slide into a note, drift around it and take a
-  vibrato once it is settled.
-- **Mongolian Throat** and **Kargyraa** add the folds that throat singers
-  bring together.
+- **Feel** lets each instrument respond to the others and to four live audio
+  inputs. Set how strongly each source leads, how closely each player
+  follows and how long the ensemble carries a phrase after it ends.
+- Percussion can echo a rhythm, add ghost strokes and play fills. The
+  written pattern stays available when Feel is switched off.
+- In **Focus**, pluck a string where it appears on the drawing, sweep
+  across several strings or strike a drum. Swap the strings, bridge and
+  body to hear how they work together. Use **Room** to place each sound
+  and **Gestures** to see which controls move as the music plays.
+- The factory library grows from 30 to 53 presets. New instruments include
+  clarinets, oboe, bassoon, tenor saxophone, duduk, bagpipes, fujara and
+  koncovka. A module can hold drones under the melody.
 
-## Breath
+## Give the singer words
 
-Whoever blows or sings now runs on real lungs, and playing louder spends
-more air. Choose **Endless breath**, **Runs out of breath** or **Circular
-breathing**, which follows the tempo and lets you hear the sniffs. No two
-breaths are alike.
+- Load **Singer with Words**, open the **Voice roll** and type a line.
+  French, English and **Any letters** provide starting pronunciations.
+  Select a syllable to edit its consonants, vowels and timing.
+- **Keys sing the words** advances through the text one key at a time.
+  **Speaking Voice** puts the mouth itself on the keyboard. Record the
+  performance to turn each syllable into a note.
+- The **Words** and **Throat** pages shape articulation, breath and vocal
+  folds. The modulation wheel can move from a calm voice to a growl.
+  **Slide**, **Scoop** and **Vibrato** shape the line between notes.
 
-## New instruments
+## Write and perform
 
-- **Hand drums:** tabla, djembe, darbouka and daf, with one stroke per key.
-  A palm, flat fingers or fingertips strike them, and the drum view lights
-  up the stroke you play.
-- **Small bells:** tambourine, sleigh bells, ghungroo and manjira. Shake
-  them on the tempo, or once per note.
-- **Flutes:** bansuri, shakuhachi, ney, quena, xiao, pan flute, Native
-  American flute, concert flute, alto recorder and dizi with its buzzing
-  membrane.
-- **Strings:** guzheng and sarod, plus a **Sitar and Tabla** split.
+- Four tracks share 64 scenes. Each track has eight patterns per scene.
+  Work on all four tracks or expand one without leaving the current view.
+- Choose steps or one of six rolls. Piano holds chords, Drone follows a
+  continuous line, Strings places strokes and Flute marks breaths. Voice
+  carries syllables. Paint turns a brush stroke into notes that can move
+  with the rhythm.
+- Record over a part or rewrite it as playback advances. Quantize with
+  swing, return to the original timing, or let the dice suggest a part
+  around the other tracks.
+- Tune each instrument separately or all four at once. The keys and notes
+  show which pitches move up or down.
+- The **Mapping** panel links several controls to one knob or one control
+  to several knobs. Save ranges, direction and mappings for reuse.
+  The Standalone also supports pad lights, the computer keyboard,
+  Ableton Link and MIDI clock output.
 
-## Phrases and step curves
+## Record, edit and export
 
-- Open a track's phrase to draw notes of any length and one curve per knob.
-  Zoom, loop, split and duplicate, or pick a ready-made shape such as
-  accents, howls or a P on each beat.
-- Press **Record** to write the knobs and keys you play while the sequencer
-  runs.
-- In step mode, click a step's note to draw its velocity and three more
-  curves on the knobs of your choice.
+Open **Mixer → Master** in the Standalone to record a stereo take.
+Cut, copy, silence, loop and fade passages while keeping the original
+recording. Preview compression and loudness, then export WAV, FLAC,
+AIFF, MP3 or Ogg Vorbis.
 
-## Keyboard and tuning
+On **Windows 10 or later**, the camera beside Record captures the
+application window and master audio together as MP4. Separate menus
+and dialogs stay outside the film. Audio recording and editing are
+available on Windows, macOS and Linux. In a DAW, the host records.
 
-- Give each module its key range and octave to split or layer the keyboard.
-- The pitch wheel bends every module, over a range you choose. The
-  modulation wheel adds vibrato. Aftertouch presses harder on held notes.
-- Let a module play when its key comes back up, or answer up to 200 ms
-  late, by a fixed time or the later the softer.
-- Tune each of the twelve notes with the **Tune** strip, up to five commas
-  either way.
+## Playback fixes
 
-## Room and modules
+- A short vocal tract no longer cuts out the whole mix.
+- Stopping a track or switching off its sequencer leaves the keyboard
+  free of the track’s written curves and breathing instructions.
+- Each syllable finishes before the next note begins, even in a fast line.
 
-- Switch a module or the room off with one click. A module that is off
-  keeps its body and knobs.
-- Click the **Key Dist** graph to give each module its own distance curve
-  and phase.
-- In a DAW, each separate output can carry the room.
-- One settings button, with the same icon, sits at the top of every module.
+## Moving from 0.6.4
 
-## Fixes
+The first launch copies sounds and settings from the former GRM Monolith
+folder and leaves the originals in place. Plug-in identifiers stay the
+same for existing sessions. The former sitar is now **Electric Sitar**.
+The new **Sitar** includes its resonating body. Changes to breath, reeds
+and articulation can change the sound of existing parts.
 
-- Loading another preset lets the previous notes go in 30 ms. A silent
-  instrument uses about a twelfth of the CPU it did. Thanks to the KVR user
-  who reported it.
-- Turning knobs with the separate outputs open no longer causes load peaks,
-  and the room costs less to compute.
-- Every knob can learn a MIDI controller.
-- A stronger strike is always louder.
-- The interface keeps answering clicks when drawing takes long.
-- Full screen leaves the Windows taskbar in view.
+## Known issues
 
-## Older sounds
+- Some changes to a ringing instrument can click, particularly when
+  changing body type, vocal folds or singer size. Make these changes
+  during a rest when recording.
+- A held didgeridoo can fail to respond to changes in touch.
+- Checks of the unsaved-project indicator and close dialog are still
+  failing after step edits. Save explicitly before closing and verify
+  important edits after reopening.
 
-Your presets and sessions still open. Vowel, Vowel Amount and Mouth Size
-become positions of the tongue, jaw and lips, together with their LFOs.
-Sounds that use Lips, a sung vocal tract or a strike will not sound quite
-the same as before, and blown sounds now breathe: choose **Endless breath**
-to go back. MIDI or host automation of the call's **Pitch** needs a new
-range, since the knob now goes higher.
-
-[How the didgeridoo works, with sources](https://github.com/innermost47/grm-monolith/blob/v0.6.4/docs/DIDJ-SOLVED.md)
+[Read the illustrated guide](https://github.com/innermost47/grm-monolith/blob/v0.7.0/README.md)
