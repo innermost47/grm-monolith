@@ -239,6 +239,45 @@ int main(int argc, char **argv)
 		preview(editor, "gestures-full.png");
 		std::printf("  ink around the module: %.1f without depth, %.1f at a tenth, %.1f at half, %.1f at the most\n", still, light, half, whole);
 		check(still < 0.05 * light && light < 0.8 * half && half < 0.85 * whole, "what turns around a module is as plain as its depth, and gone without any");
+		// All eight, near one another: none is cut by the edge of what it turns in.
+		{
+			std::vector<float> targets;
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+			{
+				targets.push_back(stored(slot, gestures::TARGET_ID));
+				aim(slot, LfoPan + slot);
+				set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_depth", 0.125f * static_cast<float>(slot + 1));
+			}
+			flushChanges();
+			frames(editor);
+			const auto edge = [&](const juce::Image &seen)
+			{
+				double most = 0.0;
+				for (int i = 0; i < seen.getWidth(); ++i)
+					for (const auto at : {juce::Point<int>(i, 0), juce::Point<int>(i, seen.getHeight() - 1), juce::Point<int>(0, i), juce::Point<int>(seen.getWidth() - 1, i)})
+						most = std::max(most, static_cast<double>(seen.getPixelAt(at.x, at.y).getBrightness() - none.getPixelAt(at.x, at.y).getBrightness()));
+				return most;
+			};
+			double cut = 0.0;
+			for (int i = 0; i < 24; ++i)
+			{
+				frames(editor, 3);
+				cut = std::max(cut, edge(disc->createComponentSnapshot(disc->getLocalBounds())));
+			}
+			preview(editor, "gestures-eight.png");
+			check(cut < 0.05, "eight of them at once turn without being cut");
+			processor->viewState().mixer.store(true);
+			showView(*processor, editor, MainView::Overview);
+			frames(editor, 6);
+			preview(editor, "gestures-eight-mixer.png");
+			processor->viewState().mixer.store(false);
+			showView(*processor, editor, MainView::Gestures);
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+				aim(slot, static_cast<int>(targets[static_cast<std::size_t>(slot)]));
+			flushChanges();
+			frames(editor);
+			disc = named<ModuleDisc>(editor, "m1_disc");
+		}
 		set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", 2)) + "lfo_depth", 0.0f);
 		set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", 3)) + "lfo_depth", 0.25f);
 		frames(editor);
@@ -280,6 +319,11 @@ int main(int argc, char **argv)
 		data.heard[1].store(-1);
 		data.places[1].store(-1);
 		check(!played("m1_size") && !played("m2_tension"), "at rest, nothing moves them");
+		data.phrasePositions[0].store(2.0);
+		set(state, "m1_sequencer", 0.0f);
+		check(!played("m1_size"), "nor once the Sequencer switch of the module is off");
+		set(state, "m1_sequencer", 1.0f);
+		data.phrasePositions[0].store(-1.0);
 	}
 
 	juce::MemoryBlock snapshot;

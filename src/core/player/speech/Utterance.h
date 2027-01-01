@@ -9,7 +9,8 @@ namespace instrument
 
 	// Puts syllables in time. A vowel falls on the beat, its consonants come just before (Sundberg & Bauer-Huppmann, "When does a sung tone start?",
 	// J. Voice 21, 2007): with some time ahead they take it, played on the spot they come first and the vowel follows. The consonants that shut a
-	// syllable are said when the note is left, or just before the next.
+	// syllable are said when the note is left, or just before the next. However short its note, a syllable is said whole: what is left of it when the
+	// next one comes is hurried, and the next takes a little less time before its own vowel, so that the song is never behind for long.
 	class Utterance
 	{
 	public:
@@ -29,9 +30,13 @@ namespace instrument
 	private:
 		void follow(Diction &mouth, const Syllable &next, double at, double share); // the last one, from then
 		double close(Diction &mouth, double at, double share); // the end of the last one, from then: when it is over
+		double settle(Diction &mouth, double now); // when the next one may begin: what is left of the last one is hurried
 		Syllable left;		  // what is said now
 		bool ending = false;  // and its end already
 		bool holding = false; // a consonant that waits for its vowel
 		double since = 0.0;	  // s, when the last one was begun
+		bool whole = false;	  // it has more than a vowel, that a short note would cut
+		double opened = 0.0;  // s, when its vowel comes
+		double shut = 0.0, over = 0.0; // s, when its end begins, and is said
 	};
 }

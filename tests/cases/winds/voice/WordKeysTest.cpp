@@ -75,6 +75,50 @@ namespace grmtest
 			return ok & check(r.desk.over() && r.texts.now(0) == KeyTexts::NONE, "and nothing goes on once the keys are up");
 		}
 
+		// A note shorter than its syllable: it is said whole all the same, and those that follow stay clear and on time.
+		bool taps()
+		{
+			bool ok = true;
+			for (const auto voicing : {Voicing::Mono, Voicing::MonoLegato, Voicing::Poly})
+			{
+				Reader r("tek lin so", voicing);
+				std::string all;
+				for (const int key : {50, 53, 55})
+					all += r.sing(key, 0.03, 0.5) + " ";
+				ok &= check(all == "tek lin so ", "keys that are only tapped say whole syllables: " + all);
+				ok &= check(r.desk.over(), "and nothing goes on after them");
+				r.desk.said();
+				for (const int key : {50, 53, 55, 50, 53, 55})
+				{
+					r.desk.down(key);
+					r.desk.hear(0.05);
+					r.desk.up(key);
+					r.desk.hear(0.13);
+				}
+				r.desk.hear(0.4);
+				const auto quick = r.desk.said();
+				if (voicing == Voicing::Poly) // each has a mouth of its own, and only the last one is shown
+					continue;
+				ok &= check(quick == "teklinsoteklinso", "five or six a second too, none cut and none lost: " + quick);
+				for (const int key : {50, 53, 55, 50, 53})
+					r.sing(key, 0.04, 0.06);
+				r.desk.said();
+				r.desk.down(55);
+				double came = 0.0;
+				std::string last;
+				for (; came < 0.6 && last.find('o') == std::string::npos; came += 0.01)
+				{
+					r.desk.hear(0.01);
+					last += r.desk.said();
+				}
+				r.desk.hear(0.8);
+				ok &= check(came < 0.28 && std::abs(r.desk.off(55)) < 60.0, "after ten a second, the next vowel is there " + std::to_string(came) + " s after its key, at its height: " + last);
+				r.desk.up(55);
+				r.desk.hear(0.5);
+			}
+			return ok;
+		}
+
 		bool holds()
 		{
 			bool ok = true;
@@ -196,5 +240,5 @@ namespace grmtest
 		}
 	}
 
-	bool WordKeysTest::run() { return reads() & holds() & chords() & rests() & changes(); }
+	bool WordKeysTest::run() { return reads() & taps() & holds() & chords() & rests() & changes(); }
 }

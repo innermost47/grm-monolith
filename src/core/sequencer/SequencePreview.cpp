@@ -17,7 +17,8 @@ namespace instrument
 			const auto index = static_cast<std::size_t>(t);
 			const int step = data.stepOf(t);
 			const auto pattern = data.heardOn(t);
-			const bool plays = data.tracks[index].running.load() && data.isAudible(t);
+			const auto *route = state.getRawParameterValue(ParameterRegistry::modulePrefix(t) + SEQ_ROUTE_ID); // the seats of Feel have none
+			const bool plays = data.tracks[index].running.load() && data.isAudible(t) && (route == nullptr || route->load() >= 0.5f);
 			if (plays && data.phrasePositions[index].load() >= 0.0)
 				readPhrase(t);
 			if (plays && step >= 0 && pattern.valid() && !data.phrases.enabled(pattern))

@@ -17,6 +17,7 @@ public:
 private:
 	void frame(double elapsedSeconds) override;
 	int gestures() const; // how many are at work
+	void paintGestures(juce::Graphics &g, juce::Point<float> centre, float radius) const;
 
 	UiContext &ui;
 	const int module;
