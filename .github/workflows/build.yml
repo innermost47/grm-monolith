@@ -32,11 +32,13 @@ jobs:
             container: ubuntu:22.04
             configure: -G Ninja -DCMAKE_BUILD_TYPE=Release
             targets: GrmMonolith_VST3 GrmMonolith_LV2 GrmMonolith_CLAP GrmMonolith_Standalone
+            goOn: -- -k 0 # every file that is refused, and not the first alone
           - platform: macos
             # Use the Intel runner pool when hosted arm64 machines are at capacity.
             os: macos-15-intel
             configure: -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
             targets: GrmMonolith_VST3 GrmMonolith_AU GrmMonolith_Standalone GrmMonolith_CLAP
+            goOn: -- -k 0
     name: ${{ matrix.platform }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -60,7 +62,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build ${{ matrix.configure }} -DGRM_BUILD_TESTS=OFF -DGRM_LTO=ON
       - name: Build
-        run: cmake --build build --config Release --parallel --target ${{ matrix.targets }}
+        run: cmake --build build --config Release --parallel --target ${{ matrix.targets }} ${{ matrix.goOn }}
       - name: Package
         run: bash tools/package_release.sh ${{ matrix.platform }} build/GrmMonolith_artefacts/Release dist
       - uses: actions/upload-artifact@v4

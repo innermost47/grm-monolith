@@ -5,6 +5,7 @@
 #include <cmath>
 #include <utility>
 #include "core/feel/FeelConstants.hpp"
+#include "models/feel/FeelHabits.hpp"
 #include "models/feel/FeelRange.hpp"
 
 namespace instrument
@@ -14,26 +15,14 @@ namespace instrument
 	class FeelSource
 	{
 	public:
-		// What is expected of a source before it is known, and what of its habits counts.
-		struct Kind
-		{
-			double usual, mass; // an effort, and how many strokes that opinion is worth
-			double share;		// of its habits, against that opinion
-			double pace;		// what being busy adds, 0 when only the nuance counts
-			double phrase;		// how long a stroke is remembered, in seconds
-			double indifference; // moves smaller than this say nothing
-			double given = 1.0;	 // what brings the odds of its sound to those of the hand
-			double lenient = 0.0; // who always plays softly is no softer than usual: how many strokes hold the opinion that he does not
-			double faintest = feel::FAINTEST;
-		};
-		static constexpr Kind HANDS{0.6, 60.0, 0.5, 0.6, feel::PHRASE, 0.0}, SOUND{0.35, 6.0, 1.0, 0.6, feel::PHRASE, 0.0},
+		static constexpr FeelHabits HANDS{0.6, 60.0, 0.5, 0.6, feel::PHRASE, 0.0}, SOUND{0.35, 6.0, 1.0, 0.6, feel::PHRASE, 0.0},
 			SCORE{0.6, 0.0, 1.0, 0.0, 3.0 * feel::PHRASE, 0.3},
 			PLAYED{0.35, 60.0, 0.5, 0.6, feel::PHRASE, 0.0, feel::GIVEN, 16.0, feel::FAINTEST_HAND}; // hands heard by the sound they make: its scale is learnt with the first strokes
 
 		static double odds(double effort) { return FeelRange::odds(effort); }
 		static double effort(double odds) { return FeelRange::effort(odds); }
 
-		explicit FeelSource(const Kind &its = HANDS) : kind(its), expected(reading(its.usual)), usual(expected), known(its.mass) {}
+		explicit FeelSource(const FeelHabits &its = HANDS) : kind(its), expected(reading(its.usual)), usual(expected), known(its.mass) {}
 
 		void forget() { *this = FeelSource(kind); }
 		// A new Play: the phrase is over, the habits stay.
@@ -160,7 +149,7 @@ namespace instrument
 			usual += (now - usual) / (kind.lenient > 0.0 && now < usual && usual <= expected ? std::min(known, kind.lenient) : known);
 		}
 
-		Kind kind;
+		FeelHabits kind;
 		double expected, usual, known; // the habit, in odds, and how sure of it
 		double weight = 0.0, mean = 0.0, last = 0.0, struck = -1.0;
 		double strokes = 0.0, heard = 0.0, busy = feel::USUAL_PACE;
