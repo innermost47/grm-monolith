@@ -45,7 +45,7 @@ int main()
 
 	const auto start = juce::Time::getMillisecondCounterHiRes();
 	const auto &factory = ModuleSounds::factory();
-	check(juce::Time::getMillisecondCounterHiRes() - start < 700.0, "the list opens without a wait"); // 80 ms; 2300 when each knob was searched through all of them
+	check(juce::Time::getMillisecondCounterHiRes() - start < 700.0, "the list opens without a wait"); // 200 ms for 75 sounds; 2300 when each knob was searched through all of them
 	std::set<std::string> names;
 	bool whole = true;
 	for (const auto &sound : factory)

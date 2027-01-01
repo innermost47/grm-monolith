@@ -18,6 +18,10 @@ namespace instrument
 		// Of a spring: how hard an edge is to the other. Soft, they sink into each other and stay shut longer. Three times a spring (Story & Titze
 		// 1995) left the second harmonic 6 dB under that of people who speak; here it is near theirs, and the voice starts again after every consonant.
 		constexpr double SOFT_CONTACT = 1.5;
+		// Whoever speaks leaves the thyroarytenoid loose on low notes: soft and low, it gives way with the pitch (Titze, Luschei & Hirano, J. Voice 3,
+		// 1989; how much, an estimate). As firm as in a full chest voice, two ways of beating lie there side by side, and after a consonant the folds
+		// fall into the dull one, or take half a second to beat again.
+		constexpr double SPOKEN_BODY = 0.12;
 		// A voice that is pushed off its note comes back a tenth of a second later, and not all the way (Burnett et al., JASA 103, 1998): slower
 		// than this ear is a singer's.
 		constexpr double EAR_ATTACK = 0.25, EAR = 0.045;
@@ -65,6 +69,7 @@ namespace instrument
 		for (auto *noise : {&hiss, &sigh, &rasp})
 			noise->reset();
 		aside = flow = scraped = 0.0;
+		grip.reset();
 		ready();
 	}
 
@@ -79,7 +84,7 @@ namespace instrument
 		const auto &body = physique::PEOPLE[who];
 		if (hold.hz != held.hz || hold.size != held.size)
 		{
-			auto pulled = FoldMuscles::reach(body.folds.times(hold.size), hold.hz);
+			auto pulled = FoldMuscles::reach(body.folds.times(hold.size), hold.hz, SPOKEN_BODY);
 			pulled.contact = SOFT_CONTACT;
 			folds.hold(pulled);
 		}
@@ -158,8 +163,10 @@ namespace instrument
 	{
 		const double moved = dt / ARYTENOID_SECONDS;
 		aside += moved * ((inhaling ? 1.0 : 0.0) - aside);
-		behind = std::max(0.0, behind + moved * (held.gap - behind)); // the cartilages take their time, and never cross
-		opening += moved * (held.leak - opening);
+		// Apart for a sound without voice, they only wait for the next one.
+		const double share = held.gap < VOICED ? grip.hold(held.firm, folds.lowerPosition(), physique::PEOPLE[who].folds.length * held.size, dt) : grip.now();
+		behind = std::max(0.0, behind + moved * ((held.gap < VOICED ? share : 1.0) * held.gap - behind)); // the cartilages take their time, and never cross
+		opening += moved * (share * held.leak - opening);
 		ventricular.slide(moved, APART);
 		rim.slide(moved, RIM_APART);
 		fresh = false;

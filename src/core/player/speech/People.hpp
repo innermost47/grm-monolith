@@ -13,8 +13,9 @@ namespace instrument::people
 	constexpr double TEETH[SINGER_COUNT] = {1.0, 0.929, 0.788}; // how much smaller the way between theirs is
 
 	// m^2, what stays open between the cartilages behind the folds, whoever sings or speaks: a slit most women have and few men (Hanson & Chuang 1999:
-	// 0 to 10 mm^2), usual in children (Patel 2012). Within these, estimates.
-	constexpr double CHINKS[SINGER_COUNT] = {2e-7, 3.0e-6, 2.0e-6};
+	// 0 to 10 mm^2), usual in children (Patel 2012), who let the least air through (Stathopoulos & Sapienza 1993). Within these, estimates: it takes
+	// from the folds a good part of what the air gives them (Zanartu et al. 2014), and a little wider, a soft u that is held trembles.
+	constexpr double CHINKS[SINGER_COUNT] = {2e-7, 2.0e-6, 1.1e-6};
 	constexpr double EASY_GAPS[SINGER_COUNT] = {8e-6, 1.5e-5, 1.2e-5}; // m, half the gap behind the folds of a voice at ease (estimates)
 	// The note of a word said alone, so stressed: 131, 220 and 237 Hz (Hillenbrand et al., JASA 97, 1995). In a sentence the others are lower, by about a
 	// third for a plain key (estimate).

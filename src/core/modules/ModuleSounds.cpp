@@ -76,10 +76,12 @@ namespace instrument
 				std::vector<ModuleSound> found;
 				for (int module = 0; module < NUM_MODULES; ++module)
 				{
-					const auto on = static_cast<float>(parameters.value(juce::String(ParameterRegistry::modulePrefix(module)) + power::ID, 1.0));
-					auto sound = extract(parameters, module);
-					const bool heard = power::soundingBody(on, static_cast<int>(sound.values["geom"])) != GEOM_OFF;
-					if (heard && std::find(found.begin(), found.end(), sound) == found.end())
+					const juce::String prefix(ParameterRegistry::modulePrefix(module));
+					const auto on = static_cast<float>(parameters.value(prefix + power::ID, 1.0));
+					// Most of them are silent: they are left before their hundreds of knobs are read.
+					if (power::soundingBody(on, static_cast<int>(parameters.value(prefix + "geom", GEOM_OFF))) == GEOM_OFF)
+						continue;
+					if (auto sound = extract(parameters, module); std::find(found.begin(), found.end(), sound) == found.end())
 						found.push_back(std::move(sound));
 				}
 				const auto title = PresetManager::titleOf(preset.name).toStdString();

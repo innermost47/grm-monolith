@@ -14,6 +14,8 @@ namespace instrument
 {
 	namespace
 	{
+		// As a voice begins, of the gap of someone at ease: whoever sings softly brings the folds that near, whoever presses them has no need to (estimate).
+		constexpr double FIRMEST = 0.45;
 		constexpr double SHARP = 1.0;	// cm: wider, a place makes no jet for the teeth
 		constexpr double FROM_TEETH[SINGER_COUNT] = {33.0, 30.0, 30.0}; // slices
 	}
@@ -39,6 +41,7 @@ namespace instrument
 	{
 		held = hold;
 		held.leak += people::CHINKS[who] * std::min(2.0, std::sqrt(hold.gap));
+		held.firm = std::min(1.0, FIRMEST / std::max(hold.gap, FIRMEST));
 		held.gap *= people::EASY_GAPS[who];
 		length = mouth;
 		if (order == &rest) // the threshold is asked before the first sample

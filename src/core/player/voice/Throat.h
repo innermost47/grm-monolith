@@ -3,6 +3,7 @@
 #pragma once
 #include "core/player/AirwayLoad.h"
 #include "core/player/Ear.h"
+#include "core/player/voice/OnsetGrip.h"
 #include "core/player/voice/SlicedFolds.h"
 #include "core/player/voice/Turbulence.h"
 #include "models/winds/Singer.hpp"
@@ -49,6 +50,7 @@ namespace instrument
 		bool fresh = true; // nothing has been sung since start(): the throat takes its shape at once
 		double aside = 0.0, behind = 0.0, opening = 0.0, tension = 1.0, flow = 0.0, scraped = 0.0;
 		Ear ear;
+		OnsetGrip grip;
 		Turbulence hiss, sigh, rasp; // between the folds, between the cartilages behind them, and where the folds above shut the way
 	};
 }

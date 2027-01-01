@@ -13,7 +13,7 @@ namespace instrument
 		constexpr double COVER_SHEAR = 500.0, BODY_SHEAR = 1000.0;		 // Pa
 		constexpr double ACTIVE_STRESS = 1.05e5;						 // Pa, of the muscle fully contracted
 		constexpr double ADDUCTION = 0.5;								 // of the muscles that bring the folds together
-		constexpr double RELAXED_BODY = 0.35, STRETCHED_BODY = 0.14; // thyroarytenoid from low to high notes, estimates
+		constexpr double STRETCHED_BODY = 0.14; // thyroarytenoid on the highest notes, estimate
 		constexpr double SLACKEST = 0.12; // least cricothyroid effort that still sings, estimate
 		constexpr double BODY_OVER_COVER = 20.0, LINK = 5.0;				 // of cushions, and of the ventricular folds, that move as one: estimates
 		constexpr double CUSHION_STRING = 0.3; // of a cushion's spring: fat and glands, hardly a string (estimate)
@@ -61,9 +61,9 @@ namespace instrument
 		return f;
 	}
 
-	FoldMechanics FoldMuscles::reach(const FoldAnatomy &a, double hz)
+	FoldMechanics FoldMuscles::reach(const FoldAnatomy &a, double hz, double relaxed)
 	{
-		const auto at = [&](double ct) { return hold(a, RELAXED_BODY + (STRETCHED_BODY - RELAXED_BODY) * ct, ct); };
+		const auto at = [&](double ct) { return hold(a, relaxed + (STRETCHED_BODY - relaxed) * ct, ct); };
 		double low = SLACKEST, high = 1.0;
 		for (int i = 0; i < HALVINGS; ++i)
 		{
