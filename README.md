@@ -448,6 +448,7 @@ In the Standalone, what is heard can be recorded, listened to and edited without
 * **Record**: open the **Mixer**, click **Master**, then the round button. Everything that leaves the master is recorded in stereo, without the metronome. The take is written while it is played: a power cut takes its last second and no more. While it runs, a red mark and its time stay in sight under **Master**, or on the mixer button when the mixer is closed.
 * **Format and folder**: WAV 24-bit, WAV 32-bit float or FLAC 24-bit, in the panel. Takes go to `Music/GRMi Monolith/Recordings`, one folder a project; choose another one in the panel or in **Home → Folders**.
 * **The takes** are listed beside the button, the newest first; the button at the right sorts them otherwise. Listen, rename (double-click or F2), edit, delete: a take that is deleted goes to the trash of the computer. The small scissors mark one that was edited, and the list plays it that way.
+* **Film the window**: the camera beside the round button films this window with what leaves the master, in an MP4 beside the takes (H.264 and AAC, 30 pictures a second, up to 2560 x 1440). A second click ends the film, and the panel opens its folder. Sound and pictures keep together, a take can be recorded meanwhile, and the film goes on when the window is covered, resized or shows another view. What is filmed is safe as it is made. The file keeps the size the window had at the start, so choose it first; menus and dialogs that open over the window are not filmed. Windows 10 or later, in the Standalone; not yet on macOS and Linux.
 * **Edit a take**: click it. It opens in place of the view, and Escape closes it. The recording itself never changes: what is made of it is kept beside it, in `Edits`, and comes back when it is opened again.
   * Drag to choose a stretch, then **Cut out**, **Keep only** or **Silence**; copy and paste as anywhere else. A double-click on what was cut out brings it back. Pull the two handles at the top, or turn the knobs, to fade in and out.
   * Ctrl and the wheel zoom around the pointer, the wheel alone goes along. **Time** or **Bars**: the bars are those the take was played on, and a selection holds to them. **Follow** can be switched off.
@@ -609,6 +610,7 @@ A folder is a subject, and a subject has the same name everywhere: the room is `
 | `tuning` | scales, temperaments, tunings |
 | `mix` | mixer, outputs, audio inputs |
 | `recording` | takes of the master: written, listed, listened to, edited |
+| `video` | films of the window; what each system does for them has a folder of its own |
 | `projects` | presets, projects, sessions, the folders of the application |
 | `simd` | the loops written for each processor |
 

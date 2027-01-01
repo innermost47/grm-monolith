@@ -403,6 +403,7 @@ void GrmMonolithAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 	{
 		alone->controllers.prepare(sampleRate);
 		alone->recorder.prepare(sampleRate);
+		alone->film.prepare(sampleRate);
 		alone->takes.prepare(sampleRate);
 	}
 	engine.setHeard(channels.heard());
@@ -466,6 +467,7 @@ void GrmMonolithAudioProcessor::runAlone(juce::AudioDeviceManager &devices, juce
 	monitoring.attach(devices);
 	auto session = std::make_unique<instrument::StandaloneSession>(*this, routes, devices, settings, sequencer, std::move(link));
 	session->recorder.prepare(getSampleRate());
+	session->film.prepare(getSampleRate());
 	session->takes.prepare(getSampleRate());
 	const juce::SpinLock::ScopedLockType lock(aloneLock);
 	alone = std::move(session);
@@ -691,7 +693,10 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 		const juce::SpinLock::ScopedTryLockType guard(aloneLock);
 		const bool apart = guard.isLocked() && alone != nullptr;
 		if (apart)
+		{
 			alone->recorder.feed().push(buses.mainLeft, buses.mainRight, numSamples, {transport.playing, transport.bpm, transport.grid.barQuarters(), transport.ppq - transport.barOrigin});
+			alone->film.pass(buses.mainLeft, buses.mainRight, numSamples);
+		}
 		metronome.render(buses, transport, numSamples, sequencer.metronome.load());
 		if (apart)
 			alone->takes.render(buses.mainLeft, buses.mainRight, numSamples);

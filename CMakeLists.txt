@@ -635,7 +635,12 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/mix/MixerDock.cpp
     src/core/recording/MasterRecorder.cpp
     src/core/recording/TakeSession.cpp
+    src/core/video/FilmClock.cpp
+    src/core/video/FilmWriter.cpp
+    src/core/video/FilmRecorder.cpp
+    src/widgets/recording/RoundButton.cpp
     src/widgets/recording/RecordButton.cpp
+    src/widgets/recording/FilmButton.cpp
     src/widgets/recording/LiveWave.cpp
     src/widgets/recording/TakeRow.cpp
     src/widgets/recording/TakeList.cpp
@@ -839,6 +844,21 @@ if(GRM_LTO)
 endif()
 
 juce_generate_juce_header(GrmMonolith)
+
+# What films the window is the system's own. Some editions of Windows come without it: it is only looked for when a film is asked for.
+if(WIN32)
+    set(GRM_FILM_SOURCES
+        src/core/video/windows/WindowEye.cpp
+        src/core/video/windows/Mp4Writer.cpp
+        src/core/video/windows/Mp4Whole.cpp
+        src/core/video/windows/WindowFilmWindows.cpp)
+    target_sources(GrmMonolith PRIVATE ${GRM_FILM_SOURCES})
+    set_source_files_properties(${GRM_FILM_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    target_link_libraries(GrmMonolith PUBLIC d3d11 dxgi dxguid mfplat mfreadwrite mfuuid dwmapi runtimeobject delayimp)
+    target_link_options(GrmMonolith PUBLIC /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
+else()
+    target_sources(GrmMonolith PRIVATE src/core/video/WindowFilmNone.cpp)
+endif()
 
 # JUCE is read once for all the files, more than half of what each of them takes to compile. Not where it is not tried (GCC, Clang): there
 # each file reads what it says it needs, which is also what the engine tests do everywhere.

@@ -8,7 +8,7 @@
 
 namespace
 {
-	constexpr int PAD = 12, HEAD = 34, GAP = 12, SIDE = 150, PILL = 30, PLACE = 170, WAVE = 140, SAID = 34; // px
+	constexpr int PAD = 12, HEAD = 34, GAP = 12, SIDE = 150, ROUND = 64, PILL = 30, PLACE = 170, WAVE = 140, SAID = 34; // px
 	juce::Font titleFont() { return juce::FontOptions(17.0f, juce::Font::bold); }
 }
 
@@ -16,6 +16,8 @@ MasterPanel::MasterPanel(UiContext &context) : ui(context), alone(context.proces
 {
 	setName("Master panel");
 	record.onClick = [this] { turn(); };
+	film.onClick = [this] { turnFilm(); };
+	filmed.onClick = [this] { alone->film.last().revealToUser(); };
 	format.onClick = [this] { chooseFormat(); };
 	folder.onClick = [this] { chooseFolder(); };
 	order.onClick = [this] { chooseOrder(); };
@@ -32,12 +34,14 @@ MasterPanel::MasterPanel(UiContext &context) : ui(context), alone(context.proces
 	told.setJustificationType(juce::Justification::centredLeft);
 	told.setMinimumHorizontalScale(0.95f); // on two lines rather than squeezed
 	told.setInterceptsMouseClicks(false, false);
-	for (auto *one : std::initializer_list<juce::Component *>{&record, &format, &folder, &told})
+	for (auto *one : std::initializer_list<juce::Component *>{&record, &film, &format, &folder, &told})
 		addAndMakeVisible(one);
 	addChildComponent(order);
 	addChildComponent(takes);
 	addChildComponent(wave);
+	addChildComponent(filmed);
 	record.setEnabled(alone != nullptr);
+	film.setVisible(alone != nullptr);
 	format.setVisible(alone != nullptr); // a host has its own
 	folder.setVisible(alone != nullptr);
 	ui.frames.add(this);
@@ -83,6 +87,8 @@ void MasterPanel::frame(double)
 	takes.playing(heard);
 	if (std::exchange(listening, heard != juce::File()) != listening)
 		refresh();
+	if (follow())
+		refresh();
 	auto &exporter = alone->exporter;
 	if (const int now = exporter.isBusy() ? juce::roundToInt(100.0 * exporter.progress()) : -1; std::exchange(exported, now) != now)
 	{
@@ -96,7 +102,7 @@ void MasterPanel::frame(double)
 	}
 	if (running)
 		wave.show(recorder.peaks());
-	if (const auto now = ui::takeClock(recorder.seconds(), true); std::exchange(time, now) != now)
+	if (const auto now = ui::takeClock(running ? recorder.seconds() : alone->film.seconds(), true); std::exchange(time, now) != now)
 		repaint(clock);
 	if (const auto now = freeTime(); std::exchange(space, now) != now)
 		repaint(free);
@@ -123,9 +129,11 @@ void MasterPanel::refresh()
 		seen = library.version();
 		shown = project();
 		record.show(running);
+		film.show(alone->film.state());
+		const bool atWork = running || alone->film.state() != instrument::FilmRecorder::State::Idle;
 		format.setChoice(instrument::lookOf(recorder.format()).name);
 		format.setEnabled(!running);
-		folder.setEnabled(!running);
+		folder.setEnabled(!atWork);
 		folder.setChoice(recorder.folder().getFileName());
 		folder.setTooltip(recorder.folder().getFullPathName());
 		auto found = library.takes();
@@ -134,18 +142,20 @@ void MasterPanel::refresh()
 		takes.setVisible(!running && takes.count() > 0);
 		order.setVisible(takes.isVisible());
 		wave.setVisible(running);
-		words = running ? recorder.file().getFileName() + "\nSaved as it is played"
+		words = running ? recorder.file().getFileName() + "\nSaved as it is played" + (filmWords().isEmpty() ? juce::String() : ". " + filmWords().upToFirstOccurrenceOf("\n", false, false))
+				: filmWords().isNotEmpty() ? filmWords()
 				: trouble.isNotEmpty() ? trouble
 				: !library.isThere() && !recorder.usualFolder() ? "The folder of the recordings is not there: " + recorder.folder().getFullPathName()
 				: exported >= 0 && alone->exporter.take() != alone->editing.file() ? "Exporting " + alone->exporter.target().getFileName() + ", " + juce::String(exported) + " %"
 				: listening && !alone->editing.is(instrument::TakeAct::Alone) ? juce::String("The take is heard over what is played: the two add up.")
 				: news.isNotEmpty() ? news
-				: takes.count() == 0 ? juce::String("What is heard is recorded here, in stereo.")
+				: takes.count() == 0 ? juce::String(film.isEnabled() ? "What is heard is recorded here, in stereo. The camera films this window with it." : "What is heard is recorded here, in stereo.")
 									 : juce::String();
 	}
 	const bool bad = !running && words.isNotEmpty() && alone != nullptr && (trouble.isNotEmpty() || (!library.isThere() && !alone->recorder.usualFolder()));
 	told.setColour(juce::Label::textColourId, juce::Colour(bad ? p.terracottaLight : p.mediumGrey).brighter(bad ? 0.0f : 0.3f));
 	told.setText(words, juce::dontSendNotification);
+	filmed.setVisible(words.isNotEmpty() && words == news && alone->film.last().existsAsFile());
 	resized();
 	repaint();
 }
@@ -166,6 +176,43 @@ void MasterPanel::turn()
 	else if (!recorder.start(project()))
 		trouble = recorder.problem();
 	refresh();
+}
+
+void MasterPanel::turnFilm()
+{
+	auto &films = alone->film;
+	trouble = {};
+	news = {};
+	if (films.state() == instrument::FilmRecorder::State::Filming)
+		films.stop();
+	else if (auto *peer = getPeer(); peer != nullptr && !films.start(project(), peer->getNativeHandle()))
+		trouble = films.problem();
+	refresh();
+}
+
+bool MasterPanel::follow()
+{
+	const auto &films = alone->film;
+	if (std::exchange(filming, films.changes()) == films.changes())
+		return false;
+	if (films.state() == instrument::FilmRecorder::State::Idle)
+	{
+		trouble = films.problem();
+		news = films.last() != juce::File() ? "Filmed: " + films.last().getFileName() : juce::String();
+	}
+	return true;
+}
+
+juce::String MasterPanel::filmWords() const
+{
+	const auto &films = alone->film;
+	switch (films.state())
+	{
+	case instrument::FilmRecorder::State::Filming: return "Filming this window\n" + films.file().getFileName();
+	case instrument::FilmRecorder::State::Ending: return "Finishing the film\n" + films.file().getFileName();
+	case instrument::FilmRecorder::State::Idle: break;
+	}
+	return {};
 }
 
 void MasterPanel::open(const juce::File &take)
@@ -273,6 +320,8 @@ void MasterPanel::resized()
 	if (low())
 	{
 		record.setBounds(head.removeFromLeft(HEAD).reduced(1));
+		head.removeFromLeft(4);
+		film.setBounds(head.removeFromLeft(HEAD).reduced(1));
 		clock = head.removeFromLeft(96).withTrimmedLeft(8);
 		free = head.removeFromLeft(narrow ? 0 : 86);
 	}
@@ -283,8 +332,10 @@ void MasterPanel::resized()
 		side = side.withSizeKeepingCentre(SIDE, juce::jmin(side.getHeight(), 156));
 		free = side.removeFromBottom(20);
 		clock = side.removeFromBottom(34);
-		const int round = juce::jmin(84, side.getHeight() - 6);
-		record.setBounds(side.withSizeKeepingCentre(round, round));
+		const int round = juce::jmin(alone == nullptr ? 84 : ROUND, side.getHeight() - 6);
+		auto both = side.withSizeKeepingCentre(alone == nullptr ? round : 2 * round + GAP, round);
+		record.setBounds(both.removeFromLeft(round));
+		film.setBounds(both.removeFromRight(round));
 		area.removeFromLeft(GAP);
 	}
 	const auto sorts = head.removeFromRight(PILL + 2);
@@ -302,6 +353,12 @@ void MasterPanel::resized()
 			told.setBounds(area.removeFromRight(area.getWidth() / 2));
 		else
 			told.setBounds(only ? area : area.removeFromBottom(SAID));
+		if (filmed.isVisible())
+		{
+			auto line = told.getBounds();
+			filmed.setBounds(line.removeFromLeft(PILL).withSizeKeepingCentre(PILL, PILL));
+			told.setBounds(line.withTrimmedLeft(4));
+		}
 	}
 	else
 		told.setBounds({});

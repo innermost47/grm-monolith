@@ -11,6 +11,8 @@ namespace
 	// Before main: a thread that has a window cannot change its desktop.
 	const bool moved = []
 	{
+		if (GetEnvironmentVariableW(L"GRM_ON_SCREEN", nullptr, 0) != 0) // only what is on the real one can be filmed
+			return false;
 		const auto name = L"GrmTests" + std::to_wstring(GetCurrentProcessId());
 		const auto desktop = CreateDesktopW(name.c_str(), nullptr, nullptr, 0, GENERIC_ALL, nullptr);
 		return desktop != nullptr && SetThreadDesktop(desktop) != 0; // closed with the program

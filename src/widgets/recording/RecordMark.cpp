@@ -19,7 +19,9 @@ void RecordMark::frame(double)
 	juce::String now;
 	if (alone != nullptr && alone->recorder.isRecording())
 		now = ui::takeClock(alone->recorder.seconds());
-	else if (alone != nullptr && alone->recorder.problem().isNotEmpty() && !ui.view.showsMaster())
+	else if (alone != nullptr && alone->film.state() == instrument::FilmRecorder::State::Filming)
+		now = ui::takeClock(alone->film.seconds());
+	else if (alone != nullptr && (alone->recorder.problem().isNotEmpty() || alone->film.problem().isNotEmpty()) && !ui.view.showsMaster())
 		now = "stopped";
 	if (now == text)
 		return;

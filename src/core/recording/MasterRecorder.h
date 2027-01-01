@@ -38,6 +38,9 @@ namespace instrument
 		static juce::File defaultFolder();
 		double secondsFree(std::int64_t bytes) const; // of a take in this format, at the least
 
+		// A file of its own for what is about to be recorded, empty and nobody else's; none when there is no room for it: `why` says it.
+		juce::File fresh(const juce::String &project, const juce::String &extension, juce::String &why) const;
+
 		MasterFeed &feed() { return entry; }
 
 	private:

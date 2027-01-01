@@ -25,36 +25,42 @@ namespace instrument
 		start(project);
 	}
 
+	juce::File MasterRecorder::fresh(const juce::String &project, const juce::String &extension, juce::String &why) const
+	{
+		const auto refused = [&why](const juce::String &text)
+		{
+			why = text;
+			return juce::File();
+		};
+		if (rate <= 0.0)
+			return refused("No audio output is running: choose one in Home, Audio.");
+		const auto to = folder();
+		if (!to.isDirectory() && (!usualFolder() || to.createDirectory().failed()))
+			return refused("The folder of the recordings is not there: " + to.getFullPathName());
+		if (to.getBytesFreeOnVolume() < TakeWriter::keptFree.load())
+			return refused("The disk is full. Nothing was recorded.");
+		// Two applications may start in the same second: one name each.
+		juce::InterProcessLock names(juce::String(identity::NAME) + " takes");
+		const juce::InterProcessLock::ScopedLockType alone(names);
+		const auto file = TakeNames::fresh(to, project, juce::Time::getCurrentTime(), extension);
+		if (file.create().failed())
+			return refused("Nothing can be written in " + file.getParentDirectory().getFullPathName());
+		return file;
+	}
+
 	bool MasterRecorder::start(const juce::String &project)
 	{
 		if (isRecording())
 			return true;
 		trouble = {};
-		if (rate <= 0.0)
-		{
-			trouble = "No audio output is running: choose one in Home, Audio.";
+		const auto file = fresh(project, lookOf(format()).extension, trouble);
+		if (file == juce::File())
 			return false;
-		}
-		const auto to = folder();
-		if (!to.isDirectory() && (!usualFolder() || to.createDirectory().failed()))
-		{
-			trouble = "The folder of the recordings is not there: " + to.getFullPathName();
-			return false;
-		}
-		if (to.getBytesFreeOnVolume() < TakeWriter::keptFree.load())
-		{
-			trouble = "The disk is full. Nothing was recorded.";
-			return false;
-		}
-		// Two applications may start in the same second: one name each.
-		juce::InterProcessLock names(juce::String(identity::NAME) + " takes");
-		const juce::InterProcessLock::ScopedLockType alone(names);
-		const auto file = TakeNames::fresh(to, project, juce::Time::getCurrentTime(), lookOf(format()).extension);
-		if (file.getParentDirectory().createDirectory().wasOk())
-			writer = std::make_unique<TakeWriter>(entry, file, format(), rate, [this] { triggerAsyncUpdate(); });
-		if (writer == nullptr || !writer->isOpen())
+		writer = std::make_unique<TakeWriter>(entry, file, format(), rate, [this] { triggerAsyncUpdate(); });
+		if (!writer->isOpen())
 		{
 			writer.reset();
+			file.deleteFile();
 			trouble = "Nothing can be written in " + file.getParentDirectory().getFullPathName();
 			return false;
 		}

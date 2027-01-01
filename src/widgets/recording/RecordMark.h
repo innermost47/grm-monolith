@@ -3,7 +3,7 @@
 #pragma once
 #include "widgets/shell/UiContext.h"
 
-// Under the name of the master: a red drop and the time, as long as a take is recorded, whatever else is on the screen. When a take
+// Under the name of the master: a red drop and the time, as long as a take or a film is made, whatever else is on the screen. When a take
 // stopped by itself, it says so until the master is looked at.
 class RecordMark final : public juce::Component, private FrameClock::Listener
 {
