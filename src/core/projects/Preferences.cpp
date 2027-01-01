@@ -7,7 +7,7 @@ namespace instrument
 {
 	namespace
 	{
-		constexpr const char *FILE_NAME = "Preferences.settings", *ASK_DETAILS = "askBeforeDeletingDetails", *VISITED = "visited";
+		constexpr const char *FILE_NAME = "Preferences.settings", *ASK_DETAILS = "askBeforeDeletingDetails", *VISITED = "visited", *MAPPING = "firstMapping";
 
 		// Beside the presets. Other folders than the usual one, those of the tests, keep theirs to themselves.
 		juce::File place(const juce::File &presets)
@@ -28,7 +28,11 @@ namespace instrument
 
 	void Preferences::setVisited() { keep(VISITED, true); }
 
-	void Preferences::keep(const char *key, bool value)
+	juce::String Preferences::firstMapping() const { return open().getValue(MAPPING); }
+
+	void Preferences::setFirstMapping(const juce::String &name) { keep(MAPPING, name); }
+
+	void Preferences::keep(const char *key, const juce::var &value)
 	{
 		auto kept = open();
 		kept.setValue(key, value);

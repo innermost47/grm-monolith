@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/keys/KeyRanges.h"
+#include "widgets/mapping/MappingNames.h"
 #include <numeric>
 #include "PluginProcessor.h"
 #include "core/midi/KeyRangeConstants.hpp"
@@ -28,7 +29,14 @@ KeyRanges::KeyRanges(UiContext &context) : ui(context), moved(context.state)
 	setName("Key ranges");
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 		for (const bool high : {false, true})
+		{
 			moved.add(limit(m, high).getParameterID());
+			ui.spots.add(*this, MappingNames::knob(limit(m, high).getParameterID()), [this, m, high]
+			{
+				const auto lane = bar(m);
+				return juce::Rectangle<float>(3.0f * HANDLE, lane.getHeight()).withCentre({high ? lane.getRight() - HANDLE : lane.getX() + HANDLE, lane.getCentreY()}).toNearestInt();
+			});
+		}
 	ui.frames.add(this);
 }
 

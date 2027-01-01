@@ -10,6 +10,7 @@ namespace
 {
 	constexpr int SIDE = 44, GAP = 6, EDGE = 10, RULE = 24, MARK = 13; // px: a button, the line between the views and what opens under them
 	constexpr float ICON = 20.0f, CORNER = 14.0f;
+	constexpr std::size_t MIXER = 2; // of the docks
 }
 
 // An icon whose name comes beside it when the mouse is there. A view is lit, a panel that is open is golden.
@@ -69,7 +70,7 @@ NavRail::NavRail(UiContext &context) : ui(context), mark(context)
 	};
 	for (const auto &[icon, view] : {std::pair{ui::IconId::viewOverview, MainView::Overview}, {ui::IconId::viewFocus, MainView::Focus}, {ui::IconId::viewGestures, MainView::Gestures}, {ui::IconId::feel, MainView::Feel}, {ui::IconId::viewRoom, MainView::Room}})
 		views.push_back({view, make(named(view), icon, Item::Kind::View, [this, view = view] { ui.show(view, -1); })});
-	for (const auto &[name, icon, dock] : {std::tuple{"Sequencer", ui::IconId::dockSequencer, &ui.view.sequencer}, {"Keyboard", ui::IconId::roll, &ui.view.keyboard}, {"Mixer", ui::IconId::dockMixer, &ui.view.mixer}})
+	for (const auto &[name, icon, dock] : {std::tuple{"Sequencer", ui::IconId::dockSequencer, &ui.view.sequencer}, {"Keyboard", ui::IconId::roll, &ui.view.keyboard}, {"Mixer", ui::IconId::dockMixer, &ui.view.mixer}, {"Mapping", ui::IconId::mapping, &ui.view.mapping}})
 		docks.push_back(make(name, icon, Item::Kind::Panel, [this, dock = dock]
 		{
 			dock->store(!dock->load());
@@ -98,7 +99,7 @@ void NavRail::refresh()
 	for (auto &[view, item] : views)
 		item->setToggleState(!hidden && view == ui.view.shown(), juce::dontSendNotification);
 	look->setToggleState(!hidden && ui.view.shown() == instrument::MainView::Look, juce::dontSendNotification);
-	const std::atomic<bool> *states[] = {&ui.view.sequencer, &ui.view.keyboard, &ui.view.mixer};
+	const std::atomic<bool> *states[] = {&ui.view.sequencer, &ui.view.keyboard, &ui.view.mixer, &ui.view.mapping};
 	for (std::size_t i = 0; i < docks.size(); ++i)
 		docks[i]->setToggleState(states[i]->load(), juce::dontSendNotification);
 	mark.setVisible(!ui.view.mixer.load());
@@ -129,5 +130,5 @@ void NavRail::resized()
 		item->setBounds(area.removeFromTop(SIDE));
 		area.removeFromTop(GAP);
 	}
-	mark.setBounds(docks.back()->getBounds().removeFromBottom(MARK));
+	mark.setBounds(docks[MIXER]->getBounds().removeFromBottom(MARK));
 }

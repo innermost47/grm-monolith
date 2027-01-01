@@ -50,6 +50,7 @@ private:
 	const int index; // in the registry
 	Midi midi = Midi::None;
 	int controller = -1, controllers = 0;
+	bool veiled = false;
 	juce::Component *touchedPart = nullptr;
 	juce::Slider *told = nullptr, *resting = nullptr;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ParamControl)

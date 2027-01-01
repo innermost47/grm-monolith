@@ -86,12 +86,23 @@ public:
 protected:
 	virtual void dress(juce::PopupMenu::Item &, const Item &) const {} // a picture, if it has one
 	virtual void addMore(juce::PopupMenu &) {}						   // lines of its own, under the others
+	virtual juce::String unnamed() const { return "Edited"; }		   // what is there has no name
+	virtual bool changed() { return false; }						   // for what no parameter tells
 	const Source &getSource() const { return source; }
+	const Item *known() const // the one that is there now
+	{
+		const auto now = source.now();
+		for (const auto *list : {&source.factory, &mine})
+			for (const auto &item : *list)
+				if (item.sameAs(now))
+					return &item;
+		return nullptr;
+	}
 
 private:
 	void frame(double) override
 	{
-		if (isShowing() && moved.moved())
+		if (isShowing() && (moved.moved() || changed()))
 			tell();
 	}
 
@@ -104,20 +115,10 @@ private:
 		tell();
 	}
 
-	const Item *known() const
-	{
-		const auto now = source.now();
-		for (const auto *list : {&source.factory, &mine})
-			for (const auto &item : *list)
-				if (item.sameAs(now))
-					return &item;
-		return nullptr;
-	}
-
 	void tell()
 	{
 		const auto *item = known();
-		setChoice(item != nullptr ? juce::String(item->shortName) : juce::String("Edited"));
+		setChoice(item != nullptr ? juce::String(item->shortName) : unnamed());
 		setTooltip(source.about + ": " + (item != nullptr ? juce::String(item->name) : juce::String("set by hand")));
 	}
 

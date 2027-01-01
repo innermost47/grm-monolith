@@ -6,6 +6,7 @@
 #include <map>
 #include <juce_audio_devices/juce_audio_devices.h>
 #include "core/midi/MidiClock.h"
+#include "core/midi/MidiPorts.h"
 #include "models/midi/MidiDevice.hpp"
 
 namespace instrument
@@ -14,8 +15,8 @@ namespace instrument
 	class MidiSync final : private juce::HighResolutionTimer
 	{
 	public:
-		using Send = std::function<void(const juce::MidiMessage &)>;
-		using Open = std::function<Send(const juce::String &)>;
+		using Send = MidiPorts::Send;
+		using Open = MidiPorts::Open;
 		explicit MidiSync(juce::PropertySet &settings, Open open = {});
 		~MidiSync() override;
 		void scan();

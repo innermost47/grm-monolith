@@ -476,6 +476,12 @@ target_sources(GrmMonolith PRIVATE
     src/core/midi/MidiLinks.cpp
     src/core/midi/MidiDeck.cpp
     src/core/midi/MidiSync.cpp
+    src/core/midi/MidiPorts.cpp
+    src/core/midi/MappingLibrary.cpp
+    src/core/midi/lights/PadLampLibrary.cpp
+    src/core/midi/lights/PadLights.cpp
+    src/core/midi/lights/PadMessage.cpp
+    src/core/midi/lights/PadWishes.cpp
     src/core/midi/MidiLearnManager.cpp
     src/core/strings/ModuleStrings.cpp
     src/core/dice/NoteDice.cpp
@@ -539,6 +545,18 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/home/HomeDisplay.cpp
     src/widgets/home/HomeFolders.cpp
     src/widgets/home/HomeMidi.cpp
+    src/widgets/mapping/LampCard.cpp
+    src/widgets/mapping/LampList.cpp
+    src/widgets/mapping/LampMenu.cpp
+    src/widgets/mapping/MappingCard.cpp
+    src/widgets/mapping/MappingLine.cpp
+    src/widgets/mapping/MappingList.cpp
+    src/widgets/mapping/MappingMenu.cpp
+    src/widgets/mapping/MappingNames.cpp
+    src/widgets/mapping/MappingPanel.cpp
+    src/widgets/mapping/MappingSpots.cpp
+    src/widgets/mapping/MappingVeil.cpp
+    src/widgets/mapping/RangeBar.cpp
     src/widgets/home/HomeSync.cpp
     src/widgets/home/HomePanel.cpp
     src/widgets/home/HomeProjects.cpp

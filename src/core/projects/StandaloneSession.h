@@ -5,6 +5,7 @@
 #include "core/midi/ComputerKeys.h"
 #include "core/midi/ControllerInputs.h"
 #include "core/midi/MidiSync.h"
+#include "core/midi/lights/PadLights.h"
 #include "core/midi/LinkClock.h"
 #include "models/sequencer/SequencerData.h"
 #include "core/projects/ProjectManager.h"
@@ -20,7 +21,7 @@ namespace instrument
 		StandaloneSession(GrmMonolithAudioProcessor &processor, MidiRoutes &routes, juce::AudioDeviceManager &itsDevices, juce::PropertySet &itsSettings,
 						  SequencerData &sequence, std::unique_ptr<LinkClock> clock)
 			: devices(itsDevices), settings(itsSettings), controllers(itsDevices, routes),
-			  computer(itsSettings, [this](const juce::MidiMessage &message) { controllers.receive(ComputerKeys::device().id, message); }), sync(itsSettings), project(processor, itsSettings),
+			  computer(itsSettings, [this](const juce::MidiMessage &message) { controllers.receive(ComputerKeys::device().id, message); }), sync(itsSettings), lights(itsSettings, routes), project(processor, itsSettings),
 			  link(std::move(clock)), recorder(itsSettings), exporter(itsSettings), editing(takes, exporter, itsSettings), data(sequence)
 		{
 			if (link)
@@ -55,6 +56,7 @@ namespace instrument
 		ControllerInputs controllers;
 		ComputerKeys computer;
 		MidiSync sync;
+		PadLights lights;
 		ProjectManager project;
 		std::unique_ptr<LinkClock> link;
 		MasterRecorder recorder;

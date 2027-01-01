@@ -44,7 +44,7 @@ namespace instrument
 			lineOf.push_back(line);
 			count = std::max(count, line + 1);
 			if (!note.word.holds)
-				joined = note.word.joins;
+				joined = note.word.joins && !note.word.parted;
 			if (!note.word.none())
 				onNotes.push_back({line, static_cast<int>(i), note.word});
 		}
@@ -108,16 +108,17 @@ namespace instrument
 			else if (!words.empty())
 				word.holds = word.sounds.tied = true;
 			word.line = 0;
+			word.parted = false;
 		}
-		// A word whose end has no note stops where the notes stop: the next line is not its own.
-		if (!notes.empty() && words.size() > notes.size())
-			phrase.notes[notes.back()].word.joins = false;
+		if (!notes.empty() && words.size() > notes.size()) // the next line is not the end of its word
+			phrase.notes[notes.back()].word.parted = phrase.notes[notes.back()].word.joins;
 		auto &rest = phrase.waiting;
 		rest.erase(std::remove_if(rest.begin(), rest.end(), [line](const SungWord &w) { return w.line == line; }), rest.end());
 		auto at = std::find_if(rest.begin(), rest.end(), [line](const SungWord &w) { return w.line > line; });
 		for (std::size_t k = std::min(notes.size(), words.size()); k < words.size(); ++k)
 		{
 			at = rest.insert(at, words[k]);
+			at->parted = false;
 			(at++)->line = line;
 		}
 	}

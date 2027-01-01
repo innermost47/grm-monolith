@@ -12,6 +12,7 @@
 #include "core/player/speech/WordReader.h"
 #include "core/rolls/sung/KeyTextKeeper.h"
 #include "core/rolls/sung/SongText.h"
+#include "core/rolls/sung/SungSheet.h"
 #include "core/rolls/tongue/SongDicer.h"
 #include "core/rolls/tongue/SongRenewer.h"
 #include "core/rolls/tongue/SoundShares.h"
@@ -262,6 +263,39 @@ namespace grmtest
 			return ok & check(other.waiting.size() == 2 && other.notes.back().word.holds, "what has no note waits, and the last vowel goes on");
 		}
 
+		// A melody with a note too few cuts a word in two: its end waits, and it is still one word.
+		bool cut()
+		{
+			auto p = tune(2);
+			SongText::setPage(p, BAR, {"ma li ka-ngu", "te-ro ka"});
+			auto shorter = tune(2);
+			shorter.notes.erase(shorter.notes.begin() + 1, shorter.notes.begin() + 3);
+			shorter.arrange();
+			SongText::carry(p, shorter, BAR);
+			const auto same = [](const std::vector<std::string> &now) { return now[0] == "ma li ka-ngu" && now[1] == "te-ro ka"; };
+			const auto now = page(shorter);
+			bool ok = check(same(now) && shorter.waiting.size() == 1, "a word whose end has no note keeps its hyphen, and the next line its words: " + now[0] + " / " + now[1]);
+
+			auto data = std::make_unique<SequencerData>();
+			data->phrases.set({0, 0, 0}, shorter);
+			auto back = std::make_unique<SequencerData>();
+			back->fromXml(*data->toXml());
+			ok &= check(same(page(back->phrases.edit({0, 0, 0}))), "a project keeps it");
+
+			auto again = tune(2);
+			SongText::carry(shorter, again, BAR);
+			ok &= check(same(page(again)) && again.waiting.empty() && again.notes[3].word.text == "ngu", "the notes come back, and the word is whole on them");
+
+			// A note that is added at the end takes what waits, and the word goes on over the bar as any other.
+			auto last = tune(1);
+			SongText::setPage(last, BAR, {"ma li na so ka-ngu"});
+			last.length = last.loopEnd = 2.0 * BAR;
+			last.notes.push_back({BAR, 0.5, 57, 0.7f});
+			last.arrange();
+			SungSheet::settle(last, BAR);
+			return ok & check(last.waiting.empty() && page(last)[0] == "ma li na so ka-ngu", "a note that is added takes the end of the word: " + page(last)[0]);
+		}
+
 		// The words of a loop that turns: the playhead goes by, and the thread of the interface follows it as it can.
 		bool turns()
 		{
@@ -330,5 +364,5 @@ namespace grmtest
 		}
 	}
 
-	bool SongDiceTest::run() { return tongues() & verses() & lines() & kept() & carried() & turns(); }
+	bool SongDiceTest::run() { return tongues() & verses() & lines() & kept() & carried() & cut() & turns(); }
 }

@@ -9,6 +9,7 @@
 #include "light/LightBoard.h"
 #include "models/window/ViewState.hpp"
 #include "widgets/keys/LetterOwners.h"
+#include "widgets/mapping/MappingSpots.h"
 #include "widgets/sequencer/BeatLight.h"
 #include "widgets/shell/FrameClock.h"
 #include "widgets/shell/Modal.h"
@@ -39,4 +40,5 @@ struct UiContext
 	bool visiting = false; // the views go by on their own: what is docked stays as it was left
 	BeatLight beat;	   // of what waits for its bar: a scene, a track
 	LetterOwners letters;
+	MappingSpots spots; // what a controller can move, wherever it shows
 };

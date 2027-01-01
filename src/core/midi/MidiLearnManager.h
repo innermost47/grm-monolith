@@ -5,6 +5,7 @@
 #include <vector>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "core/midi/MidiButtons.h"
+#include "models/midi/MappingLink.hpp"
 
 namespace instrument
 {
@@ -31,8 +32,22 @@ namespace instrument
 		int mappingCount(int paramIndex) const { return links.countOf(paramIndex); }
 		std::vector<int> mappingsOf(int paramIndex) const { return links.controlsOf(paramIndex); }
 		std::vector<MidiLink> mappings() const { return links.all(); }
+		std::vector<MappingLink> table() const; // the buttons too, one control after the other
 		void setMappings(const std::vector<MidiLink> &wanted) { links.set(wanted); }
 		juce::String label(int link, bool detailed = false) const;
+		static int controlOf(int packed); // and back
+		static int packedOf(int link); // as MidiButtons has them, or -1 for a CC of an older session, which comes from anywhere
+		void learn(const MappingTarget &target);
+		bool isLearning(const MappingTarget &target) const;
+		bool isLearning() const { return learningParamIndex.load() >= 0 || pads.learned() >= 0; }
+		void forget(const MappingTarget &target, int control);
+		void setRange(const MappingLink &link); // of a parameter
+		void rebind(int from, int to); // the second one does all that the first one did
+		// The last control that was moved, or the last key that was struck, on a controller, and how many times one was. -1 for none yet.
+		struct Heard { int control = -1; unsigned times = 0; };
+		Heard heard() const;
+		bool matches(int link, int heard) const; // a control as it was learned, and what was just heard, packed
+		unsigned touches() const { return touched.load(std::memory_order_relaxed); } // moves each time a control that is linked does
 		int getMappedCC(int paramIndex) const;
 		void setMappedCC(int paramIndex, int cc); // the only one it has then, on any channel of any device
 		void clearMapping(int paramIndex) { links.forget(paramIndex); }
@@ -48,10 +63,10 @@ namespace instrument
 
 	private:
 		bool isValidIndex(int paramIndex) const { return paramIndex >= 0 && paramIndex < count(); }
-		bool matches(int link, int heard) const;
-
 		MidiButtons pads;
 		std::atomic<int> learningParamIndex{-1};
+		std::atomic<unsigned> touched{0};
+		std::atomic<std::uint64_t> last{0}; // the times over the control
 		MidiLinks links; // a CC alone, as older sessions have it, or NOTE_BASE over what MidiButtons packs
 		std::vector<juce::RangedAudioParameter *> parameters;
 	};

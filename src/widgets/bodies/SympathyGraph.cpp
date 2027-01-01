@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/bodies/SympathyGraph.h"
+#include "widgets/mapping/MappingNames.h"
 #include "core/mix/InputConstants.hpp"
 #include "PluginProcessor.h"
 #include "core/modules/ParameterRegistry.h"
@@ -45,6 +46,11 @@ void SympathyGraph::connect(int source)
 		{
 			const juce::String id(instrument::ParameterRegistry::couplingId(a, b));
 			threads.push_back({a, b, id, ui.state.getParameter(id)});
+			ui.spots.add(*this, MappingNames::knob(id), [this, id]
+			{
+				const auto thread = std::find_if(threads.begin(), threads.end(), [&id](const auto &one) { return one.id == id; });
+				return thread == threads.end() ? juce::Rectangle<int>() : juce::Rectangle<float>(40.0f, 24.0f).withCentre(labelAt(thread->from, thread->to)).toNearestInt();
+			});
 		}
 	repaint();
 }

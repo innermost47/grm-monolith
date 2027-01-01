@@ -62,7 +62,7 @@ void LibraryMenu::save() const
 
 void LibraryMenu::remove(const juce::String &name) const
 {
-	Deletion::ask(ui, owner, "Delete a " + thing, "Delete \"" + name + "\"? It goes to the trash; the modules keep the " + thing + " they have.", line([name](const LibraryMenu &m)
+	Deletion::ask(ui, owner, "Delete a " + thing, "Delete \"" + name + "\"? It goes to the trash; what plays now keeps the " + thing + " it has.", line([name](const LibraryMenu &m)
 	{
 		if (!m.library.remove(name))
 			m.tell("The " + m.thing + " \"" + name + "\" could not be deleted.");

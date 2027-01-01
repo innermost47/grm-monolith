@@ -7,7 +7,7 @@
 #include "widgets/keys/MidiRouteChoice.h"
 #include "PluginProcessor.h"
 
-HomeMidi::HomeMidi(UiContext &context) : ui(context), processor(context.processor)
+HomeMidi::HomeMidi(UiContext &context, std::function<void()> showMapping) : ui(context), mapping(std::move(showMapping)), processor(context.processor)
 {
 	if (processor.standalone() != nullptr)
 		plugged = juce::MidiDeviceListConnection::make([this] { refresh(); });
@@ -44,6 +44,7 @@ void HomeMidi::refresh()
 	juce::StringArray said{counted(count, "knob"), counted(pads, "button")};
 	said.removeEmptyStrings();
 	line("Learned controls", said.isEmpty() ? juce::String("None yet. A right-click on a knob or a button, then a move of a controller or a hit on a pad, links the two.") : said.joinIntoString(", "));
+	button("Show them", mapping).setTooltip("Every link, its range and its way, and how the pads are lit");
 	if (!said.isEmpty())
 		button("Forget them all", [this] { forgetAll(); });
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)

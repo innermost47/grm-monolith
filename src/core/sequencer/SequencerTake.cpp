@@ -115,6 +115,7 @@ namespace instrument
 			if (const auto it = std::find(phrase.waiting.begin(), phrase.waiting.end(), word); it != phrase.waiting.end())
 				phrase.waiting.erase(it);
 		word.line = 0;
+		word.parted = false;
 		return word;
 	}
 

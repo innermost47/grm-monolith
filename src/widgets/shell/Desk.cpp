@@ -49,7 +49,7 @@ Desk::Desk(UiContext &context, ProjectFlow *flow, std::function<void()> fullScre
 	if (!host)
 		addAndMakeVisible(fullScreenButton);
 	transport.onUndone = [this] { undone(); };
-	rail.onDocks = [this] { resized(); };
+	rail.onDocks = [this] { followMapping(); };
 	sequencer.onHeightChange = [this] { resized(); };
 	refreshPlaces();
 }
@@ -125,6 +125,43 @@ void Desk::followTake()
 	// Without the way to the folder, which says who the artist is and where: a project can be given away.
 	const auto &take = editing.file();
 	ui.view.openTake(editing.isOpen() && take.isAChildOf(folder) ? take.getRelativePathFrom(folder).replaceCharacter('\\', '/').toStdString() : std::string());
+}
+
+void Desk::followMapping()
+{
+	const bool wanted = ui.view.mapping.load();
+	if (wanted != (mapping != nullptr))
+	{
+		if (wanted)
+		{
+			mapping = std::make_unique<MappingPanel>(ui);
+			veil = std::make_unique<MappingVeil>(ui, *this);
+			mapping->onClose = [this] { ui.view.mapping.store(false); }; // it goes with the next picture
+			mapping->onPoint = [this](const auto &target) { veil->point(target); };
+			veil->onPick = [this](const auto &target) { mapping->reveal(target); };
+			addAndMakeVisible(*mapping);
+			addAndMakeVisible(*veil);
+		}
+		else
+		{
+			veil.reset();
+			mapping->setVisible(false);
+			retiredMapping = std::move(mapping); // a menu of its own may still speak to it
+		}
+		rail.refresh();
+	}
+	resized();
+}
+
+void Desk::follow(double elapsed)
+{
+	retiredMapping.reset();
+	if (ui.view.mapping.load() != (mapping != nullptr))
+		followMapping();
+	if (mapping == nullptr)
+		return;
+	mapping->follow(elapsed);
+	veil->follow();
 }
 
 void Desk::followSession()
@@ -209,6 +246,13 @@ void Desk::resized()
 	area.removeFromLeft(GAP);
 	tuning.setBounds(area.removeFromRight(TuningColumn::WIDTH));
 	area.removeFromRight(GAP);
+	if (mapping != nullptr)
+	{
+		mapping->setBounds(area.removeFromRight(MappingPanel::WIDTH));
+		area.removeFromRight(GAP);
+		veil->setBounds(getLocalBounds());
+		veil->toFront(false);
+	}
 
 	std::vector<DockedPanel *> docked;
 	for (auto *panel : panels)

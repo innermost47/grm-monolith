@@ -7,18 +7,10 @@ namespace instrument
 	namespace
 	{
 		constexpr auto PORTS = "clockOutputs", COMMANDS = "clockTransport";
-
-		MidiSync::Send connect(const juce::String &id)
-		{
-			std::shared_ptr<juce::MidiOutput> port = juce::MidiOutput::openDevice(id);
-			if (!port)
-				return {};
-			return [port](const auto &message) { port->sendMessageNow(message); };
-		}
 	}
 
 	MidiSync::MidiSync(juce::PropertySet &settings, Open open)
-		: prefs(settings), openPort(open ? open : connect), commands(prefs.getBoolValue(COMMANDS, true))
+		: prefs(settings), openPort(open ? open : MidiPorts::open), commands(prefs.getBoolValue(COMMANDS, true))
 	{
 		if (auto saved = prefs.getXmlValue(PORTS))
 			for (auto *port : saved->getChildIterator())

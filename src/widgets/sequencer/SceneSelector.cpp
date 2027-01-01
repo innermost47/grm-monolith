@@ -28,6 +28,10 @@ namespace
 SceneSelector::SceneSelector(UiContext &context)
 	: ui(context), seqData(context.processor.getSequencerData()), edits(context.processor.edits()), slots(context, instrument::SEQ_SCENES_PER_BANK)
 {
+	for (int slot = 0; slot < instrument::SEQ_SCENES_PER_BANK; ++slot)
+		ui.spots.add(slots, instrument::MappingTarget::button(midibutton::Slot + slot), [this, slot] { return slots.slotBounds(slot).toNearestInt(); });
+	for (int bank = 0; bank < instrument::SEQ_SCENE_BANKS; ++bank)
+		ui.spots.add(*this, instrument::MappingTarget::button(midibutton::Bank + bank), [this, bank] { return banks.cell(bank).toNearestInt(); });
 	addAndMakeVisible(liveButton);
 	liveButton.setClickingTogglesState(true);
 	liveButton.setToggleState(seqData.liveMode.load(), juce::dontSendNotification);

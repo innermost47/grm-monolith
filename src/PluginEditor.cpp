@@ -151,6 +151,7 @@ void GrmMonolithPluginEditor::frame(double timestampSec)
 		blinkAge = 0.0;
 		context.blink = !context.blink;
 	}
+	desk->follow(elapsed);
 	frames.tell(elapsed);
 	learnMark.follow(processor.getMidiLearnManager().buttons().learned() >= 0, context.blink);
 }
@@ -164,6 +165,8 @@ bool GrmMonolithPluginEditor::keyPressed(const juce::KeyPress &key)
 		learn.cancelLearn();
 		return true;
 	}
+	if (key == juce::KeyPress::escapeKey && desk->giveUp())
+		return true;
 	if (!host && key == juce::KeyPress::F11Key)
 	{
 		toggleFullScreen();
@@ -348,7 +351,7 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(const juce::String &parameterId,
 		return;
 	const int index = static_cast<int>(found - defs.begin());
 	auto &ml = processor.getMidiLearnManager();
-	enum { LEARN = 1, CLEAR, UNMAP_ALL, UNMAP }; // then one for each control it has
+	enum { LEARN = 1, CLEAR, UNMAP_ALL, SHOW, UNMAP }; // then one for each control it has
 	const auto controls = ml.mappingsOf(index);
 	juce::PopupMenu menu;
 	menu.addSectionHeader(found->name);
@@ -358,6 +361,7 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(const juce::String &parameterId,
 	if (controls.size() > 1)
 		menu.addItem(UNMAP_ALL, "Unmap these " + juce::String(controls.size()));
 	menu.addSeparator();
+	menu.addItem(SHOW, "Every mapping, its range and its way", true, processor.viewState().mapping.load());
 	menu.addItem(CLEAR, "Clear All MIDI Mappings");
 	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target), [safe = juce::Component::SafePointer<GrmMonolithPluginEditor>(this), index, controls](int result)
 	{
@@ -366,6 +370,8 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(const juce::String &parameterId,
 		auto &learn = safe->processor.getMidiLearnManager();
 		if (result == LEARN)
 			learn.isLearning(index) ? learn.cancelLearn() : learn.startLearn(index);
+		else if (result == SHOW)
+			safe->processor.viewState().mapping.store(!safe->processor.viewState().mapping.load());
 		else if (result > LEARN)
 		{
 			const bool all = result == CLEAR;

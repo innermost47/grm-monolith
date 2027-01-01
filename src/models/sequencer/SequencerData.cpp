@@ -410,7 +410,7 @@ namespace instrument
 		note.setAttribute("sings", juce::String(juce::CharPointer_UTF8(word.text.c_str())));
 		if (!word.sounds.silent())
 			note.setAttribute("sounds", SyllableSigns::write(word.sounds));
-		for (const auto &[id, on] : {std::pair{"joins", word.joins}, {"holds", word.holds}, {"chosen", word.chosen}})
+		for (const auto &[id, on] : {std::pair{"joins", word.joins}, {"holds", word.holds}, {"chosen", word.chosen}, {"parted", word.parted}})
 			if (on)
 				note.setAttribute(id, true);
 		if (word.stress > 0.0f)
@@ -483,6 +483,7 @@ namespace instrument
 		word.holds = word.sounds.tied = note.getBoolAttribute("holds");
 		word.joins = note.getBoolAttribute("joins");
 		word.chosen = note.getBoolAttribute("chosen");
+		word.parted = note.getBoolAttribute("parted");
 		word.stress = juce::jlimit(0.0f, 1.0f, static_cast<float>(note.getDoubleAttribute("stress")));
 		word.line = juce::jlimit(0, SungWord::MOST_LINES - 1, note.getIntAttribute("line"));
 		return word;

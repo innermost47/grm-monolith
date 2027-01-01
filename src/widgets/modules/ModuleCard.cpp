@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/modules/ModuleCard.h"
+#include "widgets/mapping/MappingNames.h"
 #include "PluginProcessor.h"
 #include "core/feel/FeelConstants.hpp"
 #include "core/modules/ModuleInstrument.h"
@@ -78,6 +79,7 @@ ModuleCard::ModuleCard(UiContext &context, int m)
 	source.setName(prefix + "source");
 	source.onClick = [this] { ModulePages::open(ui, module, instrument::FocusTopic::Source); };
 	power.addMouseListener(this, true);
+	ui.spots.add(power, MappingNames::knob(power.getName()));
 	body.setGround(HEAD, ui::PANEL_CORNER, false); // round like the card at the top
 	geom.onPick = [this] { power.switchOn(); };
 	for (auto *part : std::initializer_list<juce::Component *>{&body, &power, &settings, &fold, &sounds, &dice, &focus, &name, &geom, &material, &exciter, &gestures, &keys, &steps, &pitch, &feel, &player})

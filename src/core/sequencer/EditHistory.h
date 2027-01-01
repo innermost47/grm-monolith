@@ -26,6 +26,7 @@ namespace instrument
 		~EditHistory() override;
 		void invalidate() { resetRequested.store(true); }
 		void captureMappings();
+		void holdMappings(bool held) { mappingsHeld = held; } // while a hand pulls one: a single undo for the whole gesture
 		void changeKey(int root, int scale);
 		void beginSequence(int scene = -1);
 		void endSequence(int series = 0); // the changes that have the same one, back to back, are undone together
@@ -87,6 +88,7 @@ namespace instrument
 		bool applying = false;
 		std::atomic<bool> resetRequested{false};
 		Mappings previousMappings;
+		bool mappingsHeld = false;
 		std::optional<SequenceEdit> sequence;
 		std::shared_ptr<const SequenceEdit> seriesStart; // what the series under way gives back
 		int lastSeries = 0, series = 0;

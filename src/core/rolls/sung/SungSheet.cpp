@@ -14,6 +14,7 @@ namespace instrument
 		void wait(Phrase &phrase, SungWord word, int line, bool first)
 		{
 			word.line = line;
+			word.parted = false;
 			auto &all = phrase.waiting;
 			all.insert(std::find_if(all.begin(), all.end(), [&](const SungWord &w) { return first ? w.line >= line : w.line > line; }), std::move(word));
 		}
@@ -33,6 +34,7 @@ namespace instrument
 				own = word;
 				own.stress = std::max(stress, word.stress);
 				own.line = 0;
+				own.parted = false;
 			}
 		}
 		settle(phrase, bar);
@@ -49,6 +51,8 @@ namespace instrument
 			{
 				phrase.notes[free].word = next;
 				phrase.notes[free].word.line = 0;
+				if (free > 0)
+					phrase.notes[free - 1].word.parted = false;
 				phrase.waiting.erase(phrase.waiting.begin());
 			}
 	}

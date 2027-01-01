@@ -95,6 +95,7 @@ void MidiButtonMenu::attach(UiContext &ui, IconButton &button, int which)
 {
 	if (midibutton::isDice(which))
 		button.watchStrikes(ui.frames, ui.processor.getMidiLearnManager().buttons().strikes(which));
+	ui.spots.add(button, instrument::MappingTarget::button(which));
 	button.onMenu = [&ui, &button, which] { show(ui, button, button.getLocalBounds(), which); };
 	button.moreTip = [&ui, which] { return tip(ui, which); };
 }

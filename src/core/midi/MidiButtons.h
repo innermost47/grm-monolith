@@ -22,6 +22,10 @@ namespace instrument
 		static int packed(int source, const juce::MidiMessage &message);
 		static bool isControl(int link); // a CC, rather than a note
 		static int numberOf(int link);
+		static int channelOf(int link); // from 1
+		static int sourceOf(int link);	// as it was saved (MidiRoutes)
+		static int withoutSource(int link);
+		static int withSource(int link, int source);
 		bool same(int link, int heard) const;
 		void writeLink(juce::XmlElement &xml, int link) const;
 		int readLink(const juce::XmlElement &xml) const;
@@ -38,6 +42,7 @@ namespace instrument
 		std::vector<int> controlsOf(int button) const { return links.controlsOf(button); }
 		void forget(int button) { links.forget(button); }
 		void forget(int button, int control) { links.remove({button, control}); }
+		void rebind(int from, int to) { links.rebind(from, to); }
 		void clear();
 		// Trigger: it is on while the pad is held, the dice throw once a hit. Latch: a hit turns it over, the dice throw at every loop.
 		bool triggers(int button) const { return at(follows, button).load(); }

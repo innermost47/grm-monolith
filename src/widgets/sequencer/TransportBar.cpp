@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/sequencer/TransportBar.h"
+#include "widgets/mapping/MappingNames.h"
 #include "PluginProcessor.h"
 #include "widgets/keys/MidiButtonMenu.h"
 
@@ -30,6 +31,7 @@ TransportBar::TransportBar(UiContext &context)
 	redo.onClick = [step] { step(true); };
 	play.onClick = [this] { togglePlay(); };
 	play.setEnabled(!host);
+	ui.spots.add(keys, MappingNames::knob(instrument::SEQ_MIDI_MODE_ID));
 	if (!host)
 		MidiButtonMenu::attach(ui, play, instrument::midibutton::Play);
 	MidiButtonMenu::attach(ui, record, instrument::midibutton::Record);

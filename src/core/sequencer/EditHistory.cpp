@@ -98,7 +98,7 @@ namespace instrument
 	void EditHistory::captureMappings()
 	{
 		checkSession();
-		if (applying)
+		if (applying || mappingsHeld)
 			return;
 		auto current = mappings();
 		if (current == previousMappings)

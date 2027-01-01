@@ -8,12 +8,13 @@
 class HomeMidi final : public HomeRows
 {
 public:
-	explicit HomeMidi(UiContext &context);
+	HomeMidi(UiContext &context, std::function<void()> showMapping);
 
 private:
 	void refresh(), refreshLater();
 	void forgetAll();
 	UiContext &ui;
+	const std::function<void()> mapping;
 	GrmMonolithAudioProcessor &processor;
 	juce::MidiDeviceListConnection plugged;
 };

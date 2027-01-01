@@ -12,8 +12,7 @@ namespace instrument
 	namespace
 	{
 		constexpr int CHANNEL_AT = 7, SOURCE_AT = 11, CONTROL = 1 << 16; // the number is under them
-		constexpr int channelOf(int link) { return (link >> CHANNEL_AT & 0xf) + 1; }
-		constexpr int sourceOf(int link) { return link >> SOURCE_AT & 0x1f; }
+		constexpr int SOURCE_MASK = 0x1f;
 		static_assert(MidiRoutes::SOURCES <= 32);
 		constexpr int PRESSED = 64, FULL = 127; // values of a controller
 		constexpr const char *TAG = "BUTTON", *ID = "id", *NOTE = "note", *CC = "cc", *CHANNEL = "channel", *DEVICE = "device", *DEVICE_NAME = "name", *TRIGGER = "trigger";
@@ -23,6 +22,11 @@ namespace instrument
 
 	bool MidiButtons::isControl(int link) { return (link & CONTROL) != 0; }
 	int MidiButtons::numberOf(int link) { return link & 0x7f; }
+	int MidiButtons::channelOf(int link) { return (link >> CHANNEL_AT & 0xf) + 1; }
+	int MidiButtons::sourceOf(int link) { return link >> SOURCE_AT & SOURCE_MASK; }
+	int MidiButtons::withoutSource(int link) { return link & ~(SOURCE_MASK << SOURCE_AT); }
+
+	int MidiButtons::withSource(int link, int source) { return withoutSource(link) | source << SOURCE_AT; }
 
 	int MidiButtons::packed(int source, const juce::MidiMessage &message)
 	{

@@ -15,9 +15,11 @@ namespace instrument
 		void askForDetails(bool ask);
 		bool hasVisited() const; // been shown round, once
 		void setVisited();
+		juce::String firstMapping() const; // the one new projects start with, empty for none (MappingLibrary)
+		void setFirstMapping(const juce::String &name);
 
 	private:
-		void keep(const char *key, bool value);
+		void keep(const char *key, const juce::var &value);
 		juce::PropertiesFile open() const; // each time: other instances write it too
 		const juce::File file;
 	};

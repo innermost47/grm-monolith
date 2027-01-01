@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/modules/ModuleFace.h"
+#include "widgets/mapping/MappingNames.h"
 #include "PluginProcessor.h"
 #include "core/bodies/BodyConstants.hpp"
 #include "core/modules/ModuleInstrument.h"
@@ -26,6 +27,7 @@ ModuleFace::ModuleFace(UiContext &context, int m)
 	if (place.topic.load() == instrument::FocusPlace::UNOPENED)
 		place.topic.store(static_cast<int>(instrument::FocusTopic::Sound));
 	power.addMouseListener(this, true);
+	ui.spots.add(power, MappingNames::knob(power.getName()));
 	geom.onPick = [this] { power.switchOn(); };
 	sides.onChoose = [this](int index) { ui.view.focusOf(module).side.store(index); showSide(index); };
 	for (auto *part : std::initializer_list<juce::Component *>{&power, &sounds, &dice, &player, &played, &geom, &material, &exciter, &sides})

@@ -52,6 +52,7 @@ namespace instrument
 		std::atomic<bool> recordRewrites{false}; // otherwise overdub
 		std::atomic<int> rewriteMode{static_cast<int>(RewriteMode::Bar)};
 		std::atomic<bool> recordGrid{true};				  // and brings its notes to the grid of the track
+		std::atomic<bool> mapping{false}; // beside the view, what the controllers move; a project never opens on it
 		std::atomic<int> sceneBank{0};	// the page of scenes that is shown, and that pads reach
 		std::atomic<int> module{0};		// the one Focus shows
 		std::array<FocusPlace, NUM_MODULES> focus{};

@@ -14,6 +14,7 @@
 #include "core/scenes/SceneBank.h"
 #include "core/projects/ViewMemory.h"
 #include "core/midi/TouchConstants.hpp"
+#include "core/midi/lights/PadWishes.h"
 #include "core/midi/WheelConstants.hpp"
 #include "core/projects/PresetState.h"
 #include "models/sequencer/SongPlace.hpp"
@@ -171,6 +172,8 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	tunings(presetFolder.getChildFile(instrument::TuningLibrary::FOLDER)),
 	keyLayouts(presetFolder.getChildFile(instrument::RoomKeyLibrary::FOLDER)),
 	choices(presetFolder),
+	mappings(presetFolder.getChildFile(instrument::MappingLibrary::FOLDER), choices),
+	lamps(presetFolder.getChildFile(instrument::PadLampLibrary::FOLDER)),
 	presets(apvts, names, rests, std::move(presetFolder)),
 	phraseRecorder(gestureKnobs(apvts, heldBreath)),
 	midiModeParam(apvts.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID))
@@ -232,6 +235,8 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 			pendingPreset = name;
 	};
 	soundSync = std::make_unique<instrument::SceneSoundSync>(sequencer, std::move(live));
+	midiLearn.fromXml(*mappings.ofNewProject()); // a session that comes brings its own
+	history.invalidate();
 	startTimerHz(instrument::SCENE_SOUND_SYNC_HZ);
 }
 
@@ -267,6 +272,7 @@ void GrmMonolithAudioProcessor::timerCallback()
 	history.captureMappings();
 	dice.advance();
 	followTake();
+	followPads();
 	if (startsAt && static_cast<std::int32_t>(solver->turns() - *startsAt) >= 0)
 	{
 		startsAt.reset();
@@ -284,6 +290,12 @@ void GrmMonolithAudioProcessor::followTake()
 	sequencerTake.advance();
 	verses.follow(sequencerTake.isOn());
 	songs.follow(sequencerTake.isOn());
+}
+
+void GrmMonolithAudioProcessor::followPads()
+{
+	if (alone != nullptr)
+		alone->lights.advance(instrument::PadWishes::of(*this), midiLearn.touches(), juce::Time::getMillisecondCounterHiRes());
 }
 
 void GrmMonolithAudioProcessor::followRolls()

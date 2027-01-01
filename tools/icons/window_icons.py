@@ -111,7 +111,15 @@ def dice_rules():
     return icon
 
 
-ICONS = {"dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
+def mapping():
+    """A knob of a controller, tied to what it moves."""
+    icon = Icon()
+    ring = [(84 + 52 * math.cos(math.radians(a)), 84 + 52 * math.sin(math.radians(a))) for a in range(0, 360, 10)]
+    icon.polyline(ring, 22, closed=True).line(84, 84, 106, 62, 20)
+    return icon.polyline([(84, 136), (84, 190), (158, 190)], 20).circle(192, 190, 32)
+
+
+ICONS = {"mapping": mapping, "dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
          "record-overdub": overdub, "record-rewrite": rewrite, "dice-join": dice_join, "player": player, "keep-strokes": keep_strokes,
          "dice-rules": dice_rules, "feel": feel}
 

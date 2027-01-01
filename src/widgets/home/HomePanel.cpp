@@ -31,7 +31,14 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 	add(DEMOS, [this] { return std::make_unique<HomeDemos>([this](const instrument::DemoSong &song) { songs.play(song); }); });
 	if (alone != nullptr && projects != nullptr)
 		add("Audio", [alone] { return std::make_unique<HomeAudio>(alone->devices); });
-	add("MIDI", [this] { return std::make_unique<HomeMidi>(ui); });
+	add("MIDI", [this]
+	{
+		return std::make_unique<HomeMidi>(ui, [this]
+		{
+			ui.view.mapping.store(true);
+			close();
+		});
+	});
 	if (alone != nullptr)
 		add("Sync", [this, alone] { return std::make_unique<HomeSync>(*alone, ui.frames); });
 	add("Folders", [alone] { return std::make_unique<HomeFolders>(alone); });

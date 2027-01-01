@@ -28,15 +28,20 @@ namespace instrument
 		std::vector<int> controlsOf(int target) const;
 		std::vector<MidiLink> all() const;
 		void set(const std::vector<MidiLink> &wanted);
-		void remove(MidiLink link);
+		void setRange(MidiLink link); // of one that is there
+		void rebind(int from, int to); // another control does all that this one did
+		void remove(MidiLink link); // whatever its range
 		void forget(int target);
 		void clear();
 
 	private:
-		using Packed = std::uint64_t; // 0 for none
-		static constexpr int TARGET_AT = 32;
-		static Packed packed(MidiLink link) { return static_cast<Packed>(link.target + 1) << TARGET_AT | static_cast<std::uint32_t>(link.control); }
-		static MidiLink unpacked(Packed link) { return link == 0 ? MidiLink{} : MidiLink{static_cast<int>(link >> TARGET_AT) - 1, static_cast<int>(link & 0xffffffffu)}; }
+		// One word, so that a link is never read half written: the target, the control, then its range. 0 for none.
+		using Packed = std::uint64_t;
+		static constexpr int STEPS_BITS = 16, CONTROL_BITS = 18, TARGET_BITS = 13, HIGH_AT = STEPS_BITS, TURNED_AT = 2 * STEPS_BITS, CONTROL_AT = TURNED_AT + 1, TARGET_AT = CONTROL_AT + CONTROL_BITS;
+		static_assert(TARGET_AT + TARGET_BITS <= 64);
+		static constexpr Packed TIE = ~((Packed{1} << CONTROL_AT) - 1);
+		static Packed packed(MidiLink link);
+		static MidiLink unpacked(Packed link);
 		static_assert(std::atomic<Packed>::is_always_lock_free);
 		std::array<std::atomic<Packed>, ROOM> links;
 	};

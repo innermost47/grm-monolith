@@ -35,6 +35,7 @@ namespace instrument
 		// Interface.
 		int sourceOf(const MidiDevice &device); // it gets one the first time it is seen; HOST when there are too many
 		void connected(const juce::Array<MidiDevice> &devices);
+		const juce::Array<MidiDevice> &plugged() const { return present; }
 		int liveSource(int saved) const { return live[static_cast<std::size_t>(saved)].load(std::memory_order_relaxed); }
 		const juce::Array<MidiDevice> &devicesOf(int module) const { return chosen[static_cast<std::size_t>(module)]; } // none: every one
 		void choose(int module, juce::Array<MidiDevice> devices);

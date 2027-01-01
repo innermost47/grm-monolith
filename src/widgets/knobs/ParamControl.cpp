@@ -22,6 +22,7 @@ ParamControl::ParamControl(UiContext &context, const juce::String &parameterId, 
 	: ui(context), accent(colour), parameter(*context.state.getParameter(parameterId)), id(parameterId), index(indexOf(parameterId))
 {
 	caption = instrument::ParameterRegistry::definitions()[static_cast<std::size_t>(index)].name;
+	ui.spots.add(*this, instrument::MappingTarget::knob(index));
 	ui.frames.add(this);
 }
 
@@ -84,8 +85,10 @@ void ParamControl::frame(double)
 	const auto now = midiState();
 	const auto &learn = ui.processor.getMidiLearnManager();
 	const int first = learn.mapping(index), many = learn.mappingCount(index);
-	if (now == midi && first == controller && many == controllers)
+	const bool told = ui.view.mapping.load(); // the veil says it
+	if (now == midi && first == controller && many == controllers && told == veiled)
 		return;
+	veiled = told;
 	midi = now;
 	controller = first;
 	controllers = many;
@@ -104,7 +107,7 @@ void ParamControl::paint(juce::Graphics &g)
 		text = midi == Midi::Waiting ? "Move or play" : "";
 		colour = juce::Colour(ui::palette().amber);
 	}
-	else if (midi == Midi::Mapped)
+	else if (midi == Midi::Mapped && !veiled)
 	{
 		text = ui.processor.getMidiLearnManager().label(controller) + (controllers > 1 ? " +" + juce::String(controllers - 1) : juce::String()) + "  " + caption;
 		colour = juce::Colour(ui::palette().goldLight);

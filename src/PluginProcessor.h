@@ -42,6 +42,8 @@
 #include "core/projects/Preferences.h"
 #include "core/sequencer/RecordPad.h"
 #include "core/room/keys/RoomKeyLibrary.h"
+#include "core/midi/MappingLibrary.h"
+#include "core/midi/lights/PadLampLibrary.h"
 #include "core/tuning/TuningLibrary.h"
 #include "core/projects/PresetManager.h"
 #include "core/midi/ScreenKeys.h"
@@ -90,6 +92,8 @@ public:
 	const instrument::TuningLibrary &getTunings() const { return tunings; }
 	const instrument::RoomKeyLibrary &getKeyLayouts() const { return keyLayouts; }
 	instrument::Preferences &preferences() { return choices; }
+	const instrument::MappingLibrary &getMappings() const { return mappings; }
+	const instrument::PadLampLibrary &getPadLamps() const { return lamps; }
 	instrument::EditHistory& edits() { return history; }
 	instrument::DicePads& dicePads() { return dice; }
 	instrument::DiceHand& diceHand() { return thrower; }
@@ -125,6 +129,7 @@ public:
 	bool restore(const juce::XmlElement &session);	  // false when it holds no parameters of this plugin: nothing has changed
 	void syncSceneSound();
 	void followTake(); // window or not
+	void followPads(); // the lights of the controllers, window or not
 	void followRolls(); // a blank pattern opens in the roll its track was in
 	instrument::RollLender &rollLender() { return rolls; }
 	void playWhenSolved(); // starts the transport of the standalone once what was just written can be heard
@@ -198,6 +203,8 @@ private:
 	instrument::TuningLibrary tunings;
 	instrument::RoomKeyLibrary keyLayouts;
 	instrument::Preferences choices;
+	instrument::MappingLibrary mappings;
+	instrument::PadLampLibrary lamps;
 	instrument::InstrumentNames names;
 	instrument::InputNames inputs;
 	instrument::InputMonitor monitoring;
