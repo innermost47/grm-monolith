@@ -473,6 +473,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/sequencer/LoopWatch.cpp
     src/core/drums/DrumKit.cpp
     src/core/midi/MidiButtons.cpp
+    src/core/midi/MidiLinks.cpp
     src/core/midi/MidiDeck.cpp
     src/core/midi/MidiSync.cpp
     src/core/midi/MidiLearnManager.cpp

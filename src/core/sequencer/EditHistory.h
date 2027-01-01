@@ -50,7 +50,7 @@ namespace instrument
 		using Action = std::function<void(bool)>;
 		struct Mappings
 		{
-			std::vector<int> knobs;
+			std::vector<MidiLink> knobs;
 			MidiButtons::Links buttons;
 			bool operator==(const Mappings &o) const { return knobs == o.knobs && buttons == o.buttons; }
 		};

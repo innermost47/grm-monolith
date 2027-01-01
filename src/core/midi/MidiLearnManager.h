@@ -8,7 +8,7 @@
 
 namespace instrument
 {
-	// One input per destination. A stroke can move many parameters and press many buttons.
+	// A parameter may have several controls, on one device or on several: the last one that moves has it. A stroke can move many parameters and press many buttons.
 	// Parameter pointers are resolved once at construction: no string lookup or allocation per message.
 	class MidiLearnManager
 	{
@@ -24,14 +24,19 @@ namespace instrument
 		bool isLearning(int paramIndex) const { return learningParamIndex.load() == paramIndex; }
 		int getLearningParamIndex() const { return learningParamIndex.load(); }
 
-		bool isLearned(int cc) const; // by any parameter
+		bool isLearned(const juce::MidiMessage &controller, int source) const; // by any parameter
 		int count() const { return static_cast<int>(parameters.size()); } // every parameter of the registry
-		int mapping(int paramIndex) const;
-		void setMapping(int paramIndex, int link);
+		int linkedCount() const; // those that have a control
+		int mapping(int paramIndex) const { return links.firstOf(paramIndex); } // the first of its controls, or -1
+		int mappingCount(int paramIndex) const { return links.countOf(paramIndex); }
+		std::vector<int> mappingsOf(int paramIndex) const { return links.controlsOf(paramIndex); }
+		std::vector<MidiLink> mappings() const { return links.all(); }
+		void setMappings(const std::vector<MidiLink> &wanted) { links.set(wanted); }
 		juce::String label(int link, bool detailed = false) const;
 		int getMappedCC(int paramIndex) const;
-		void setMappedCC(int paramIndex, int cc);
-		void clearMapping(int paramIndex);
+		void setMappedCC(int paramIndex, int cc); // the only one it has then, on any channel of any device
+		void clearMapping(int paramIndex) { links.forget(paramIndex); }
+		void clearMapping(int paramIndex, int link) { links.remove({paramIndex, link}); }
 		void clearAll(); // the buttons too
 
 		bool processMidiMessage(const juce::MidiMessage &msg, int source = MidiRoutes::HOST);
@@ -43,11 +48,11 @@ namespace instrument
 
 	private:
 		bool isValidIndex(int paramIndex) const { return paramIndex >= 0 && paramIndex < count(); }
+		bool matches(int link, int heard) const;
 
 		MidiButtons pads;
 		std::atomic<int> learningParamIndex{-1};
-		std::atomic<int> noteMappings{0};
-		std::vector<std::atomic<int>> mappings;
+		MidiLinks links; // a CC alone, as older sessions have it, or NOTE_BASE over what MidiButtons packs
 		std::vector<juce::RangedAudioParameter *> parameters;
 	};
 }

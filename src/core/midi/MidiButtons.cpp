@@ -12,7 +12,6 @@ namespace instrument
 	namespace
 	{
 		constexpr int CHANNEL_AT = 7, SOURCE_AT = 11, CONTROL = 1 << 16; // the number is under them
-		constexpr int numberOf(int link) { return link & 0x7f; }
 		constexpr int channelOf(int link) { return (link >> CHANNEL_AT & 0xf) + 1; }
 		constexpr int sourceOf(int link) { return link >> SOURCE_AT & 0x1f; }
 		static_assert(MidiRoutes::SOURCES <= 32);
@@ -21,6 +20,9 @@ namespace instrument
 	}
 
 	MidiButtons::MidiButtons(MidiRoutes &itsRoutes) : routes(itsRoutes) { clear(); }
+
+	bool MidiButtons::isControl(int link) { return (link & CONTROL) != 0; }
+	int MidiButtons::numberOf(int link) { return link & 0x7f; }
 
 	int MidiButtons::packed(int source, const juce::MidiMessage &message)
 	{
@@ -49,48 +51,69 @@ namespace instrument
 		{
 			const int wanted = request % midibutton::COUNT;
 			setTriggers(wanted, request >= midibutton::COUNT);
-			at(links, wanted).store(heard);
-			at(last, wanted) = value;
+			bool already = false; // in a DAW, one that was linked elsewhere may be the same
+			for (int i = 0; i < MidiLinks::ROOM && !already; ++i)
+				already = links.at(i).target == wanted && same(links.at(i).control, heard);
+			if (!already)
+				links.add({wanted, heard});
+			for (int i = 0; i < MidiLinks::ROOM; ++i)
+				if (const auto link = links.at(i); link.target == wanted && same(link.control, heard))
+					at(last, i) = {link, value};
 			return true;
 		}
 		bool taken = false;
-		for (int b = 0; b < midibutton::COUNT; ++b)
+		std::array<bool, midibutton::COUNT> told{}; // one message, one press, were it linked twice
+		for (int i = 0; i < MidiLinks::ROOM; ++i)
 		{
-			if (!same(at(links, b).load(), heard))
+			const auto link = links.at(i);
+			if (!same(link.control, heard) || link.target >= midibutton::COUNT)
 				continue;
-			const int before = std::exchange(at(last, b), value);
+			const int b = link.target, before = at(last, i).link == link ? at(last, i).value : 0;
+			at(last, i) = {link, value};
 			const bool down = value >= PRESSED, was = before >= PRESSED;
 			// Some pads never say that they are let go: each stroke counts. A knob that goes through is one press.
 			const bool again = down && (!control || (before == FULL && value == FULL));
 			taken = true;
-			if (!learningParameter && (down != was || again))
-			{
-				at(presses.events, presses.count++) = {b, down};
-				if (down)
-					at(pressesSeen, b).fetch_add(1, std::memory_order_relaxed);
-			}
+			if (learningParameter || at(told, b) || !(down != was || again) || (!down && isHeld(b, i)))
+				continue;
+			at(told, b) = true;
+			at(presses.events, presses.count++) = {b, down};
+			if (down)
+				at(pressesSeen, b).fetch_add(1, std::memory_order_relaxed);
 		}
 		return taken;
 	}
 
+	bool MidiButtons::isHeld(int button, int besides) const
+	{
+		for (int i = 0; i < MidiLinks::ROOM; ++i)
+			if (const auto &left = at(last, i); i != besides && left.link.target == button && left.value >= PRESSED && left.link == links.at(i))
+				return true;
+		return false;
+	}
+
 	int MidiButtons::count() const
 	{
-		return static_cast<int>(std::count_if(links.begin(), links.end(), [](const auto &link) { return link.load() >= 0; }));
+		int linked = 0;
+		for (int b = 0; b < midibutton::COUNT; ++b)
+			linked += isLinked(b);
+		return linked;
 	}
 
 	void MidiButtons::clear()
 	{
 		cancel();
+		links.clear();
 		for (int b = 0; b < midibutton::COUNT; ++b)
-		{
-			forget(b);
 			setTriggers(b, midibutton::isDice(b));
-		}
 	}
 
 	juce::String MidiButtons::padOf(int button) const
 	{
-		return describe(at(links, button).load(), true);
+		juce::StringArray pads;
+		for (const int control : controlsOf(button))
+			pads.add(describe(control, true));
+		return pads.joinIntoString(" and ");
 	}
 
 	juce::String MidiButtons::describe(int link, bool detailed) const
@@ -147,37 +170,37 @@ namespace instrument
 	MidiButtons::Links MidiButtons::all() const
 	{
 		Links now;
+		now.pads = links.all();
 		for (int b = 0; b < midibutton::COUNT; ++b)
-		{
-			at(now.pads, b) = at(links, b).load();
 			at(now.triggers, b) = triggers(b);
-		}
 		return now;
 	}
 
 	void MidiButtons::set(const Links &wanted)
 	{
 		cancel();
+		links.set(wanted.pads);
 		for (int b = 0; b < midibutton::COUNT; ++b)
-		{
-			at(links, b).store(at(wanted.pads, b));
 			setTriggers(b, at(wanted.triggers, b));
-		}
 	}
 
 	void MidiButtons::write(juce::XmlElement &parent) const
 	{
 		for (int b = 0; b < midibutton::COUNT; ++b)
 		{
-			const int link = at(links, b).load();
-			if (link < 0 && triggers(b) == midibutton::isDice(b))
+			auto controls = controlsOf(b);
+			if (controls.empty() && triggers(b) == midibutton::isDice(b))
 				continue;
-			auto *xml = parent.createNewChildElement(TAG);
-			xml->setAttribute(ID, idOf(b));
-			xml->setAttribute(TRIGGER, triggers(b) ? 1 : 0);
-			if (link < 0)
-				continue;
-			writeLink(*xml, link);
+			if (controls.empty())
+				controls.push_back(NOTHING);
+			for (const int link : controls) // one element for each: an older version reads the last
+			{
+				auto *xml = parent.createNewChildElement(TAG);
+				xml->setAttribute(ID, idOf(b));
+				xml->setAttribute(TRIGGER, triggers(b) ? 1 : 0);
+				if (link >= 0)
+					writeLink(*xml, link);
+			}
 		}
 	}
 
@@ -200,7 +223,7 @@ namespace instrument
 				if (xml->getStringAttribute(ID) != idOf(b))
 					continue;
 				setTriggers(b, xml->getBoolAttribute(TRIGGER, midibutton::isDice(b)));
-				at(links, b).store(readLink(*xml));
+				links.add({b, readLink(*xml)});
 			}
 	}
 

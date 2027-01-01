@@ -88,7 +88,7 @@ namespace grmtest::editor
 		{
 			const bool modes = midibutton::isLasting(button);
 			const bool reassign = buttons.isLinked(button);
-			const auto choice = !modes ? "MIDI Learn" : reassign ? "Reassign" : buttons.triggers(button) ? "Learn as Trigger" : "Learn as Latch";
+			const auto choice = reassign ? "Learn another" : !modes ? "MIDI Learn" : buttons.triggers(button) ? "Learn as Trigger" : "Learn as Latch";
 			if (!chooseMidi(*editor, button, choice, modes && !reassign))
 				throw std::runtime_error("Missing MIDI Learn option");
 			wait(0.02);

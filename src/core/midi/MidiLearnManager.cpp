@@ -8,67 +8,65 @@ namespace instrument
 {
 	namespace
 	{
-		constexpr int NOTE_BASE = 128; // Keep legacy CC numbers, followed by packed note links.
-		constexpr bool isNote(int link) { return link >= NOTE_BASE; }
+		constexpr int NOTE_BASE = 128; // Under it, the number of a CC of any channel and any device; from it on, what MidiButtons packs.
+		constexpr bool isPacked(int link) { return link >= NOTE_BASE; }
 	}
 
 	MidiLearnManager::MidiLearnManager(juce::AudioProcessorValueTreeState &apvts, MidiRoutes &routes)
-		: pads(routes), mappings(ParameterRegistry::definitions().size())
+		: pads(routes)
 	{
-		for (auto &cc : mappings)
-			cc.store(-1);
-
-		parameters.reserve(mappings.size());
+		parameters.reserve(ParameterRegistry::definitions().size());
 		for (const auto &def : ParameterRegistry::definitions())
 			parameters.push_back(apvts.getParameter(def.id));
 	}
 
-	bool MidiLearnManager::isLearned(int cc) const
+	bool MidiLearnManager::matches(int link, int heard) const
 	{
-		return std::any_of(std::begin(mappings), std::end(mappings), [cc](const auto &mapped) { return mapped.load() == cc; });
+		return isPacked(link) ? pads.same(link - NOTE_BASE, heard) : link >= 0 && MidiButtons::isControl(heard) && MidiButtons::numberOf(heard) == link;
 	}
 
-	int MidiLearnManager::mapping(int paramIndex) const
+	bool MidiLearnManager::isLearned(const juce::MidiMessage &controller, int source) const
 	{
-		return isValidIndex(paramIndex) ? mappings[paramIndex].load() : -1;
+		const int heard = MidiButtons::packed(source, controller);
+		for (int i = 0; i < MidiLinks::ROOM; ++i)
+			if (matches(links.at(i).control, heard))
+				return true;
+		return false;
 	}
 
-	void MidiLearnManager::setMapping(int paramIndex, int link)
+	int MidiLearnManager::linkedCount() const
 	{
-		if (!isValidIndex(paramIndex))
-			return;
-		const int before = mappings[paramIndex].exchange(link);
-		if (isNote(before) != isNote(link))
-			noteMappings.fetch_add(isNote(link) ? 1 : -1);
+		int linked = 0;
+		for (int i = 0; i < count(); ++i)
+			linked += mapping(i) >= 0;
+		return linked;
 	}
 
 	juce::String MidiLearnManager::label(int link, bool detailed) const
 	{
-		if (isNote(link))
+		if (isPacked(link))
 			return pads.describe(link - NOTE_BASE, detailed);
 		return link >= 0 ? "CC " + juce::String(link) : juce::String();
 	}
 
 	int MidiLearnManager::getMappedCC(int paramIndex) const
 	{
-		const int link = mapping(paramIndex);
-		return isNote(link) ? -1 : link;
+		for (const int link : mappingsOf(paramIndex))
+			if (!isPacked(link) || MidiButtons::isControl(link - NOTE_BASE))
+				return isPacked(link) ? MidiButtons::numberOf(link - NOTE_BASE) : link;
+		return -1;
 	}
 
 	void MidiLearnManager::setMappedCC(int paramIndex, int cc)
 	{
-		setMapping(paramIndex, cc >= 0 && cc < NOTE_BASE ? cc : -1);
-	}
-
-	void MidiLearnManager::clearMapping(int paramIndex)
-	{
-		setMappedCC(paramIndex, -1);
+		clearMapping(paramIndex);
+		if (isValidIndex(paramIndex) && cc < NOTE_BASE)
+			links.add({paramIndex, cc});
 	}
 
 	void MidiLearnManager::clearAll()
 	{
-		for (int i = 0; i < count(); ++i)
-			clearMapping(i);
+		links.clear();
 		cancelLearn();
 		pads.clear();
 	}
@@ -90,22 +88,26 @@ namespace instrument
 		if (!control && (!msg.isNoteOnOrOff() || source == MidiRoutes::WINDOW))
 			return false;
 
-		const int heard = control ? msg.getControllerNumber() : MidiButtons::packed(source, msg);
+		const int heard = MidiButtons::packed(source, msg);
 		if (control || msg.isNoteOn())
 			if (const int wanted = learningParamIndex.exchange(-1); isValidIndex(wanted))
-				setMapping(wanted, control ? heard : NOTE_BASE + heard);
+			{
+				bool already = false;
+				for (int i = 0; i < MidiLinks::ROOM && !already; ++i)
+					already = links.at(i).target == wanted && matches(links.at(i).control, heard);
+				if (!already)
+					links.add({wanted, NOTE_BASE + heard});
+			}
 
-		if (!control && noteMappings.load() == 0)
-			return false;
 		const float value = control ? msg.getControllerValue() / static_cast<float>(NOTE_BASE - 1) : msg.isNoteOn() ? msg.getFloatVelocity() : 0.0f;
 		bool matched = false;
-		for (size_t i = 0; i < parameters.size(); ++i)
+		for (int i = 0; i < MidiLinks::ROOM; ++i)
 		{
-			const int link = mappings[i].load();
-			if (control ? link != heard : !isNote(link) || !pads.same(link - NOTE_BASE, heard))
+			const auto link = links.at(i);
+			if (!matches(link.control, heard) || !isValidIndex(link.target))
 				continue;
-			if (parameters[i] != nullptr)
-				parameters[i]->setValueNotifyingHost(value);
+			if (auto *parameter = parameters[static_cast<std::size_t>(link.target)])
+				parameter->setValueNotifyingHost(value);
 			matched = true;
 		}
 		return matched;
@@ -115,18 +117,14 @@ namespace instrument
 	{
 		auto learnXml = std::make_unique<juce::XmlElement>("MIDI_LEARN");
 		const auto &defs = ParameterRegistry::definitions();
-		for (size_t i = 0; i < defs.size(); ++i)
+		for (const auto &link : links.all())
 		{
-			const int link = mappings[i].load();
-			if (link >= 0)
-			{
-				auto *mapXml = learnXml->createNewChildElement("MAP");
-				mapXml->setAttribute("id", defs[i].id);
-				if (isNote(link))
-					pads.writeLink(*mapXml, link - NOTE_BASE);
-				else
-					mapXml->setAttribute("cc", link);
-			}
+			auto *mapXml = learnXml->createNewChildElement("MAP");
+			mapXml->setAttribute("id", defs[static_cast<std::size_t>(link.target)].id);
+			if (isPacked(link.control))
+				pads.writeLink(*mapXml, link.control - NOTE_BASE);
+			else
+				mapXml->setAttribute("cc", link.control);
 		}
 		pads.write(*learnXml);
 		return learnXml;
@@ -148,10 +146,10 @@ namespace instrument
 				if (defs[i].id == id)
 				{
 					const int index = static_cast<int>(i);
-					if (mapXml->hasAttribute("cc"))
-						setMappedCC(index, mapXml->getIntAttribute("cc", -1));
-					else if (const int note = pads.readLink(*mapXml); note >= 0)
-						setMapping(index, NOTE_BASE + note);
+					if (mapXml->hasAttribute("cc") && !mapXml->hasAttribute("channel")) // of an older session
+						links.add({index, juce::jlimit(-1, NOTE_BASE - 1, mapXml->getIntAttribute("cc", -1))});
+					else if (const int packed = pads.readLink(*mapXml); packed >= 0)
+						links.add({index, NOTE_BASE + packed});
 					break;
 				}
 			}

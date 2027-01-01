@@ -92,10 +92,7 @@ namespace instrument
 	EditHistory::Mappings EditHistory::mappings() const
 	{
 		const auto &learn = processor.getMidiLearnManager();
-		Mappings result{std::vector<int>(static_cast<size_t>(learn.count())), learn.buttons().all()};
-		for (size_t n = 0; n < result.knobs.size(); ++n)
-			result.knobs[n] = learn.mapping(static_cast<int>(n));
-		return result;
+		return {learn.mappings(), learn.buttons().all()};
 	}
 
 	void EditHistory::captureMappings()
@@ -111,8 +108,7 @@ namespace instrument
 			auto &learn = processor.getMidiLearnManager();
 			learn.cancelLearn();
 			previousMappings = redo ? after : before;
-			for (size_t n = 0; n < previousMappings.knobs.size(); ++n)
-				learn.setMapping(static_cast<int>(n), previousMappings.knobs[n]);
+			learn.setMappings(previousMappings.knobs);
 			learn.buttons().set(previousMappings.buttons);
 		});
 		previousMappings = std::move(current);

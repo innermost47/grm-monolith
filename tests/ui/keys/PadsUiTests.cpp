@@ -87,7 +87,7 @@ int main(int argc, char **argv)
 	edits.captureMappings();
 	check(s.chooseMidi(*play, mb::Play, "Trigger") && s.buttons.learned() == mb::NONE && s.buttons.padOf(mb::Play) == playPad, "switching mode keeps the pad");
 	check(edits.move(false) && !s.buttons.triggers(mb::Play) && edits.move(true) && s.buttons.triggers(mb::Play) && s.buttons.padOf(mb::Play) == playPad, "undo and redo switch the mode without losing the pad");
-	check(s.chooseMidi(*play, mb::Play, "Reassign") && s.chooseMidi(*play, mb::Play, "Cancel MIDI Learn") && s.buttons.learned() == mb::NONE && s.buttons.padOf(mb::Play) == playPad, "cancelling reassignment keeps the link");
+	check(s.chooseMidi(*play, mb::Play, "Learn another") && s.chooseMidi(*play, mb::Play, "Cancel MIDI Learn") && s.buttons.learned() == mb::NONE && s.buttons.padOf(mb::Play) == playPad, "cancelling keeps the link there was");
 	s.hands.down(PLAY);
 	s.wait(0.1);
 	const bool on = data.isPlaying.load();
@@ -324,13 +324,20 @@ int main(int argc, char **argv)
 	check(question(*s.editor) == nullptr, "and nothing is asked when it opens again");
 
 	// The same note drives continuous values and a button. It is not a musical key.
+	const auto controls = learn.mappingsOf(knob);
 	for (int index : {knob, pan})
 	{
 		learn.startLearn(index);
 		s.hit(ARM);
 	}
+	check(learn.mappingsOf(knob).size() == controls.size() + 1 && bothAt(0.0f), "a note joins the controller that each knob has");
+	s.turn(KNOB_CC, 127);
+	check(bothAt(1.0f), "and the controller still turns them");
+	for (int index : {knob, pan})
+		for (const int old : controls)
+			learn.clearMapping(index, old);
 	const int note = learn.mapping(knob);
-	check(note >= 0 && note == learn.mapping(pan) && learn.getMappedCC(knob) < 0 && bothAt(0.0f), "a note replaces each CC independently");
+	check(note >= 0 && note == learn.mapping(pan) && learn.getMappedCC(knob) < 0, "each goes alone");
 	s.buttons.forget(mb::Arm);
 	s.hands.down(ARM, 0.8f);
 	s.wait(0.03);

@@ -348,30 +348,36 @@ void GrmMonolithPluginEditor::showMidiLearnMenu(const juce::String &parameterId,
 		return;
 	const int index = static_cast<int>(found - defs.begin());
 	auto &ml = processor.getMidiLearnManager();
-	enum { LEARN = 1, UNMAP, CLEAR };
+	enum { LEARN = 1, CLEAR, UNMAP_ALL, UNMAP }; // then one for each control it has
+	const auto controls = ml.mappingsOf(index);
 	juce::PopupMenu menu;
 	menu.addSectionHeader(found->name);
-	menu.addItem(LEARN, ml.isLearning(index) ? "Cancel MIDI Learn" : "MIDI Learn: play a note or move a control");
-	if (const int controller = ml.mapping(index); controller >= 0)
-		menu.addItem(UNMAP, "Unmap " + ml.label(controller, true));
+	menu.addItem(LEARN, ml.isLearning(index) ? "Cancel MIDI Learn" : controls.empty() ? "MIDI Learn: play a note or move a control" : "Learn another: play a note or move a control");
+	for (std::size_t i = 0; i < controls.size(); ++i)
+		menu.addItem(UNMAP + static_cast<int>(i), "Unmap " + ml.label(controls[i], true));
+	if (controls.size() > 1)
+		menu.addItem(UNMAP_ALL, "Unmap these " + juce::String(controls.size()));
 	menu.addSeparator();
 	menu.addItem(CLEAR, "Clear All MIDI Mappings");
-	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target), [safe = juce::Component::SafePointer<GrmMonolithPluginEditor>(this), index](int result)
+	menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(target), [safe = juce::Component::SafePointer<GrmMonolithPluginEditor>(this), index, controls](int result)
 	{
 		if (safe == nullptr)
 			return;
 		auto &learn = safe->processor.getMidiLearnManager();
 		if (result == LEARN)
 			learn.isLearning(index) ? learn.cancelLearn() : learn.startLearn(index);
-		else if (result == UNMAP || result == CLEAR)
+		else if (result > LEARN)
 		{
 			const bool all = result == CLEAR;
-			const auto question = all ? juce::String("Forget all MIDI mappings?") : "Unmap " + learn.label(learn.mapping(index), true) + " from this control only?";
-			Deletion::ask(safe->context, *safe, "MIDI Learn", question + Deletion::UNDO, [safe, index, all]
+			const int one = result >= UNMAP ? controls[static_cast<std::size_t>(result - UNMAP)] : -1;
+			const auto question = all ? juce::String("Forget all MIDI mappings?") : "Unmap " + (one >= 0 ? learn.label(one, true) : "these " + juce::String(controls.size()) + " controls") + " from this knob only?";
+			Deletion::ask(safe->context, *safe, "MIDI Learn", question + Deletion::UNDO, [safe, index, all, one]
 			{
 				auto &mappings = safe->processor.getMidiLearnManager();
 				if (all)
 					mappings.clearAll();
+				else if (one >= 0)
+					mappings.clearMapping(index, one);
 				else
 					mappings.clearMapping(index);
 				safe->processor.edits().captureMappings();

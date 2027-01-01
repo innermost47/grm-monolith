@@ -39,10 +39,7 @@ void HomeMidi::refresh()
 {
 	clear();
 	auto &learned = processor.getMidiLearnManager();
-	int count = 0;
-	for (int i = 0; i < learned.count(); ++i)
-		count += learned.mapping(i) >= 0;
-	const int pads = learned.buttons().count();
+	const int count = learned.linkedCount(), pads = learned.buttons().count();
 	const auto counted = [](int many, const char *what) { return many == 0 ? juce::String() : juce::String(many) + " " + what + (many == 1 ? "" : "s"); };
 	juce::StringArray said{counted(count, "knob"), counted(pads, "button")};
 	said.removeEmptyStrings();

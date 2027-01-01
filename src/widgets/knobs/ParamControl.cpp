@@ -82,11 +82,13 @@ void ParamControl::frame(double)
 	if (!isShowing())
 		return;
 	const auto now = midiState();
-	const int cc = ui.processor.getMidiLearnManager().mapping(index);
-	if (now == midi && cc == controller)
+	const auto &learn = ui.processor.getMidiLearnManager();
+	const int first = learn.mapping(index), many = learn.mappingCount(index);
+	if (now == midi && first == controller && many == controllers)
 		return;
 	midi = now;
-	controller = cc;
+	controller = first;
+	controllers = many;
 	repaint(captionBounds());
 }
 
@@ -104,7 +106,7 @@ void ParamControl::paint(juce::Graphics &g)
 	}
 	else if (midi == Midi::Mapped)
 	{
-		text = ui.processor.getMidiLearnManager().label(controller) + "  " + caption;
+		text = ui.processor.getMidiLearnManager().label(controller) + (controllers > 1 ? " +" + juce::String(controllers - 1) : juce::String()) + "  " + caption;
 		colour = juce::Colour(ui::palette().goldLight);
 	}
 	g.setColour(colour.withMultipliedAlpha(isEnabled() ? 1.0f : 0.35f));

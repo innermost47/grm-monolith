@@ -26,7 +26,7 @@ namespace instrument
 			if (auto child = parameters.getChildWithProperty(APVTS_PARAM_ID, juce::String(def.id)); child.isValid())
 				child.setProperty(APVTS_PARAM_VALUE, def.defaultValue, nullptr);
 		processor.restore(*SessionState::compose(*parameters.createXml(), sequencer != nullptr ? *sequencer : *std::make_unique<SequencerData>()->toXml(),
-												 *processor.getMidiLearnManager().toXml(), *ViewMemory::toXml(ViewState{}), {}, false));
+												 juce::XmlElement("MIDI_LEARN"), *ViewMemory::toXml(ViewState{}), {}, false)); // a new project: nothing of the one before, its controllers neither
 		processor.getSequencerData().isPlaying.store(false);
 	}
 

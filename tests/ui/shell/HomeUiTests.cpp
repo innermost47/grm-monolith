@@ -345,7 +345,7 @@ namespace
 			return 1;
 		data.steps(1)[3].gate.store(true);
 
-		// Every start is what it says, on a clean desk; what the controllers have learned stays.
+		// Every start is what it says, on a clean desk: what the controllers of the last project had learned is gone too.
 		for (const auto &start : instrument::ProjectStarts::all())
 		{
 			project.start(start);
@@ -371,7 +371,7 @@ namespace
 				}
 			}
 			if (!held(!project.isModified() && !project.hasFile() && !data.steps(1)[3].gate.load() && app.read(instrument::SEQ_MIDI_MODE_ID) == 0.0f &&
-						  app.processor->getMidiLearnManager().getMappedCC(5) == 21 && view.shown() == MainView::Overview && view.look.skin.load() == 0 && !app.processor->getPresetManager().isDirty(), __LINE__))
+						  app.processor->getMidiLearnManager().linkedCount() == 0 && view.shown() == MainView::Overview && view.look.skin.load() == 0 && !app.processor->getPresetManager().isDirty(), __LINE__))
 				return 1;
 		}
 		if (!held(project.saveAs(other) && project.recent().size() == 2 && project.recent()[0].file == other && project.recent()[1].file == file, __LINE__))

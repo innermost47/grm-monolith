@@ -604,20 +604,20 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 	};
 
 	// Controllers act the same whether the keys play notes or scenes.
-	const auto controllers = [this](const juce::MidiMessage &msg, unsigned modules)
+	const auto controllers = [this](const juce::MidiMessage &msg, unsigned modules, int source)
 	{
 		if (msg.isController())
-			midiLearn.processMidiMessage(msg);
+			midiLearn.processMidiMessage(msg, source);
 		if (msg.isController() && msg.getControllerNumber() == instrument::damper::CONTROLLER)
 			engine.setPedalValue(msg.getControllerValue(), modules);
 		else if (msg.isPitchWheel())
 			engine.setPitchWheel(msg.getPitchWheelValue(), modules);
-		else if (msg.isControllerOfType(instrument::wheels::MODULATION) && !midiLearn.isLearned(instrument::wheels::MODULATION))
+		else if (msg.isControllerOfType(instrument::wheels::MODULATION) && !midiLearn.isLearned(msg, source))
 		{
 			engine.setModulationWheel(msg.getControllerValue() / 127.0, modules);
 			heldBreath.turn(msg.getControllerValue() / 127.0, modules, engine.parts());
 		}
-		else if (msg.isControllerOfType(instrument::wheels::BREATH) && !midiLearn.isLearned(instrument::wheels::BREATH))
+		else if (msg.isControllerOfType(instrument::wheels::BREATH) && !midiLearn.isLearned(msg, source))
 		{
 			engine.setBreath(msg.getControllerValue() / 127.0, modules);
 			heldBreath.blow(msg.getControllerValue() / 127.0, modules);
@@ -647,7 +647,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 			// group before triggering that step, including a loop's note-off/note-on pair.
 			playStepsUntil(position - 1 - (allowLateKey ? 1 : 0));
 			renderUntil(position);
-			controllers(msg, hearing);
+			controllers(msg, hearing, source);
 			if (msg.isNoteOn() || msg.isNoteOff())
 				sequencerPlayer.sceneKey(msg.getNoteNumber(), msg.isNoteOn(), sequencer, engine);
 			return; // the keys play the scenes, never notes
@@ -655,7 +655,7 @@ void GrmMonolithAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
 
 		playStepsUntil(position);
 		renderUntil(position);
-		controllers(msg, hearing);
+		controllers(msg, hearing, source);
 		if (!msg.isNoteOnOrOff())
 			return;
 		const unsigned played = msg.isNoteOn() ? routes.press(source, msg.getChannel(), msg.getNoteNumber()) : routes.lift(source, msg.getChannel(), msg.getNoteNumber());

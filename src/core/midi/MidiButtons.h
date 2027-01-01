@@ -4,12 +4,13 @@
 #include <array>
 #include <atomic>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include "core/midi/MidiLinks.h"
 #include "core/midi/MidiRoutes.h"
 #include "models/midi/MidiButton.hpp"
 
 namespace instrument
 {
-	// Which pad, or which controller, presses which button. A pad may press several buttons without playing its note.
+	// Which pads, or which controllers, press which button. A pad may press several buttons without playing its note, and a button have several pads.
 	// The interface links, the audio thread asks; nothing is locked between them.
 	class MidiButtons
 	{
@@ -19,6 +20,8 @@ namespace instrument
 		// Audio thread. Learning consumes the stroke without pressing any button.
 		bool take(int source, const juce::MidiMessage &message, midibutton::Presses &presses, bool learningParameter);
 		static int packed(int source, const juce::MidiMessage &message);
+		static bool isControl(int link); // a CC, rather than a note
+		static int numberOf(int link);
 		bool same(int link, int heard) const;
 		void writeLink(juce::XmlElement &xml, int link) const;
 		int readLink(const juce::XmlElement &xml) const;
@@ -29,22 +32,24 @@ namespace instrument
 		void learn(int button, bool trigger) { learning.store(button + (trigger ? midibutton::COUNT : 0)); }
 		void cancel() { learning.store(midibutton::NONE); }
 		int learned() const { return learning.load() % midibutton::COUNT; } // the one that waits for its pad, or NONE
-		bool isLinked(int button) const { return at(links, button).load() >= 0; }
+		bool isLinked(int button) const { return links.firstOf(button) >= 0; }
 		const std::atomic<unsigned> &strikes(int button) const { return at(pressesSeen, button); }
-		int count() const;
-		void forget(int button) { at(links, button).store(NOTHING); }
+		int count() const; // of the buttons that have one
+		std::vector<int> controlsOf(int button) const { return links.controlsOf(button); }
+		void forget(int button) { links.forget(button); }
+		void forget(int button, int control) { links.remove({button, control}); }
 		void clear();
 		// Trigger: it is on while the pad is held, the dice throw once a hit. Latch: a hit turns it over, the dice throw at every loop.
 		bool triggers(int button) const { return at(follows, button).load(); }
 		void setTriggers(int button, bool on) { at(follows, button).store(on); }
-		juce::String padOf(int button) const; // "C1, channel 10, Launchpad"
+		juce::String padOf(int button) const; // "C1, channel 10, Launchpad"; "and" between several
 
 		static juce::String idOf(int button);	// for a session
 		static juce::String nameOf(int button); // for the artist
 
 		struct Links
 		{
-			std::array<int, midibutton::COUNT> pads{};
+			std::vector<MidiLink> pads;
 			std::array<bool, midibutton::COUNT> triggers{};
 			bool operator==(const Links &o) const { return pads == o.pads && triggers == o.triggers; }
 		};
@@ -58,10 +63,13 @@ namespace instrument
 		template <class All>
 		static auto &at(All &all, int button) { return all[static_cast<std::size_t>(button)]; }
 		MidiRoutes &routes;
-		std::array<std::atomic<int>, midibutton::COUNT> links;	   // packed, NOTHING for none
+		MidiLinks links; // packed
 		std::array<std::atomic<bool>, midibutton::COUNT> follows; // see triggers()
 		std::atomic<int> learning{midibutton::NONE};
-		std::array<int, midibutton::COUNT> last{}; // audio thread: the value it was left at
+		// Audio thread: the value each link was left at.
+		struct Left { MidiLink link; int value = 0; };
+		std::array<Left, MidiLinks::ROOM> last{};
+		bool isHeld(int button, int besides) const; // by another of its pads
 		std::array<std::atomic<unsigned>, midibutton::COUNT> pressesSeen{}; // observed independently by each open view
 	};
 }
