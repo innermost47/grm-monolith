@@ -20,6 +20,7 @@ public:
 	juce::Rectangle<float> rowOf(int note) const;
 	juce::Rectangle<float> keyOf(int note) const; // a black one is on its row, a white one goes on beside them
 
+	juce::String getTooltip() override; // what the scale of the module does to the key under the mouse, first
 	void paint(juce::Graphics &g) override;
 	void mouseDown(const juce::MouseEvent &e) override;
 	void mouseDrag(const juce::MouseEvent &e) override;

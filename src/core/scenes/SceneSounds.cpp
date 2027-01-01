@@ -3,6 +3,7 @@
 #include "core/scenes/SceneSounds.h"
 #include "core/modules/InstrumentKnobs.h"
 #include "core/modules/ParameterRegistry.h"
+#include "core/room/keys/RoomKeyConstants.hpp"
 #include "core/sequencer/PatternInstruments.h"
 
 namespace instrument
@@ -149,7 +150,7 @@ namespace instrument
 			auto next = sounds[static_cast<size_t>(p)];
 			next.dirty = sound.dirty;
 			for (size_t i = 0; i < defs.size(); ++i)
-				if (!defs[i].session && InstrumentKnobs::moduleOf(i) < 0)
+				if (!defs[i].session && InstrumentKnobs::moduleOf(i) < 0 && !roomkeys::isOfScene(defs[i].id))
 				{
 					next.values[i] = sound.values[i];
 					if (i < next.rests.size() && i < sound.rests.size())

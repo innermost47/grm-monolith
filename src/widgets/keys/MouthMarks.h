@@ -3,6 +3,7 @@
 #pragma once
 #include <array>
 #include "core/engine/CoreConstants.hpp"
+#include "widgets/keys/KeyMarks.h"
 #include "widgets/knobs/ParamWatch.h"
 #include "widgets/shell/UiContext.h"
 
@@ -17,7 +18,8 @@ public:
 	int moduleOf(int key) const { return owner[static_cast<std::size_t>(key)]; } // of a place, a way or a vowel
 	bool takes(int module, int key) const; // it is no note for that one
 	bool sounds(int key) const { return lit[static_cast<std::size_t>(key)]; }
-	void paint(juce::Graphics &g, int key, juce::Rectangle<float> area) const; // its name, and the stripe of the mouth or of the vowels
+	void paint(juce::Graphics &g, int key, juce::Rectangle<float> area, const KeyMarks &marks) const; // its name, and the stripe of the mouth or of the vowels
+	juce::String nameOf(int key) const; // what it is to a mouth, empty for a note
 
 private:
 	void read();

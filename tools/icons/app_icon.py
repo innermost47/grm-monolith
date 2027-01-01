@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Anthony Charretier
-"""The icon of the application: a standing stone, and the string that sounds across it. Two drawings, written to assets/app:
-icon.png for the folder and the dock, icon-small.png, bolder, for the task bar and the title of a window.
+"""The icon of the application: a ring of Feel, inlaid where a plate held by its middle moves one way or the other, and the bar that
+turns round it. Two drawings, written to assets/app: icon.png for the folder and the dock, icon-small.png, bolder, for the task bar
+and the title of a window.
 
 Usage: python tools/icons/app_icon.py [folder]   (needs Pillow and numpy)
 """
@@ -12,70 +13,85 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 SIDE, OVER = 1024, 2  # px, and how many times finer it is drawn
-OBSIDIAN, PANEL = (0x15, 0x11, 0x0D), (0x3A, 0x2E, 0x24)
-LIT, SHADE = (0xE3, 0x9A, 0x7C), (0x8F, 0x4C, 0x35)  # the stone, in the terracotta of the first module
-GOLD = (0xF0, 0xD0, 0x8A)
-STRING = {False: (0.13, 0.05, 0.095), True: (0.15, 0.10, 0.17)}  # of the side: how far it swings, its width, that of the shade around it
+OBSIDIAN, PANEL, WHITE = (0x15, 0x11, 0x0D), (0x3A, 0x2E, 0x24), (0xED, 0xE8, 0xE0)
+GOLD, PALE = (0xD9, 0xA5, 0x4E), (0xF0, 0xD0, 0x8A)
+DARK, DEEP, GROUND = (0x9C, 0x77, 0x38), (0x7A, 0x5A, 0x28), (0x2B, 0x21, 0x18)  # the other pieces of the inlay, and what shows between them
 
 
-def slope(low, high, size, way):
-    """A picture that goes from one colour to the other along `way` (x, y)."""
-    y, x = np.mgrid[0:size, 0:size] / (size - 1.0)
-    t = np.clip((x * way[0] + y * way[1]) / (abs(way[0]) + abs(way[1])), 0, 1)[..., None]
-    return Image.fromarray((np.array(low) * (1 - t) + np.array(high) * t).astype(np.uint8), "RGB")
+class Look:
+    """What differs from one drawing to the other. Lengths are in halves of the side."""
+
+    def __init__(self, mouth, edge, petals, parting, bar, line, now, margin, glow):
+        self.mouth, self.edge, self.petals, self.parting = mouth, edge, petals, parting
+        self.bar, self.line, self.now, self.margin, self.glow = bar, line, now, margin, glow
 
 
-def mask(size, draw):
-    picture = Image.new("L", (size, size), 0)
-    draw(ImageDraw.Draw(picture))
-    return picture
+LARGE = Look(mouth=0.31, edge=0.70, petals=8, parting=0.18, bar=0.79, line=0.022, now=0.055, margin=0.03, glow=True)
+SMALL = Look(mouth=0.27, edge=0.70, petals=8, parting=0.10, bar=0.84, line=0.050, now=0.0, margin=0.0, glow=False)
 
 
-def wave(size, height, thick, swings):
-    """One stroke of the brush, still at both ends, full where it swings."""
-    x = np.linspace(0.09, 0.91, 400)
-    along = (x - x[0]) / (x[-1] - x[0])
-    swell = np.sin(np.pi * along)
-    y = 0.56 - height * swell * np.sin(2 * np.pi * swings * along)
-    half = 0.5 * thick * (0.25 + 0.75 * swell) * np.sqrt(np.clip(np.minimum(along, 1 - along) / 0.03, 0, 1))
-    slant = np.gradient(y, x)
-    nx, ny = -slant / np.hypot(1, slant), 1 / np.hypot(1, slant)
-    there = [(size * a, size * b) for a, b in zip(x + nx * half, y + ny * half)]
-    back = [(size * a, size * b) for a, b in zip(x - nx * half, y - ny * half)]
-    return there + back[::-1]
+class Plate:
+    """A square picture that colours are laid on, each through how much of every point it covers."""
+
+    def __init__(self, size):
+        self.size, self.dot = size, 2.0 / size
+        self.y, self.x = (np.mgrid[0:size, 0:size].astype(np.float32) + 0.5) * self.dot - 1
+        self.r, self.angle = np.hypot(self.x, self.y), np.arctan2(self.y, self.x)
+        self.colours = self.slope(PANEL, OBSIDIAN, 0.3, 1.0)
+
+    def slope(self, low, high, across, down):
+        """From one colour to the other, lit from the upper left."""
+        t = np.clip(0.5 + 0.5 * (self.x * across + self.y * down) / (across + down), 0, 1)[..., None]
+        return np.array(low, np.float32) * (1 - t) + np.array(high, np.float32) * t
+
+    def within(self, distance):
+        return np.clip(0.5 - distance / (1.5 * self.dot), 0, 1)
+
+    def lay(self, colour, cover):
+        cover = cover[..., None]
+        self.colours = self.colours * (1 - cover) + np.asarray(colour, np.float32) * cover
+
+    def circle(self, radius, half, colour):
+        self.lay(colour, self.within(np.abs(self.r - radius) - half))
+
+    def halo(self, colour, cover, reach, strength):
+        small = Image.fromarray((cover * 255).astype(np.uint8)).resize((256, 256)).filter(ImageFilter.GaussianBlur(reach * 128))
+        self.lay(colour, np.asarray(small.resize((self.size, self.size), Image.BICUBIC), np.float32) / 255 * strength)
+
+    def picture(self, margin):
+        size = self.size
+        frame = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(frame).rounded_rectangle((size * margin, size * margin, size * (1 - margin) - 1, size * (1 - margin) - 1), radius=size * 0.22, fill=255)
+        picture = Image.fromarray(np.clip(self.colours, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+        picture.putalpha(frame)
+        return picture.resize((SIDE, SIDE), Image.LANCZOS)
 
 
-def stone(size, width):
-    """A standing slab, a little wider at its foot, its top aslant, its corners worn round."""
-    left, right, foot, top = 0.5 - width / 2, 0.5 + width / 2, 0.87, 0.12
-    corners = [(left + 0.035, top + 0.05), (right - 0.03, top), (right + 0.005, foot), (left - 0.005, foot)]
-    sharp = mask(size, lambda d: d.polygon([(size * x, size * y) for x, y in corners], fill=255))
-    return sharp.filter(ImageFilter.GaussianBlur(size * 0.03)).point(lambda v: max(0, min(255, (v - 118) * 13)))
+def inlay(plate, look):
+    """The pieces that go up, and those that go down, parted by where the plate stays still."""
+    along = np.clip((plate.r - look.mouth) / (look.edge - look.mouth), 0, 1)
+    moves = np.cos(look.petals * plate.angle) * np.sin(2 * np.pi * along) + 0.55 * np.cos(2 * look.petals * plate.angle) * np.sin(3 * np.pi * along)
+    steep = np.hypot(*np.gradient(moves, plate.dot)) + 1e-3
+    ring = np.minimum(plate.within(plate.r - look.edge), plate.within(look.mouth - plate.r))
+    return ring, [plate.within((look.parting - way * moves) / steep) * ring for way in (1, -1)]
 
 
-def draw(small):
-    size = SIDE * OVER
-    ground = slope(PANEL, OBSIDIAN, size, (0.3, 1))
-    body = stone(size, 0.40 if small else 0.34)
-    picture = ground.copy()
-    if not small:
-        glow = body.point(lambda v: v * 150 // 255).filter(ImageFilter.GaussianBlur(size * 0.07))
-        picture.paste(Image.new("RGB", (size, size), SHADE), (0, 0), glow)
-    picture.paste(slope(LIT, SHADE, size, (0.7, 0.6)), (0, 0), body)
-    line = wave(size, *STRING[small][:2], 1)
-    # The string is in front of the stone: a line of shade parts them.
-    gap = wave(size, STRING[small][0], STRING[small][2], 1)
-    shade = Image.composite(mask(size, lambda d: d.polygon(gap, fill=255)), Image.new("L", (size, size), 0), body)
-    picture.paste(ground, (0, 0), shade)
-    picture.paste(Image.new("RGB", (size, size), GOLD), (0, 0), mask(size, lambda d: d.polygon(line, fill=255)))
-    margin = 0 if small else size * 0.03
-    frame = mask(size, lambda d: d.rounded_rectangle((margin, margin, size - 1 - margin, size - 1 - margin), radius=size * 0.22, fill=255))
-    picture.putalpha(frame)
-    return picture.resize((SIDE, SIDE), Image.LANCZOS)
+def draw(look):
+    plate = Plate(SIDE * OVER)
+    ring, (up, down) = inlay(plate, look)
+    if look.glow:
+        plate.halo(GOLD, ring, 0.10, 0.5)
+    plate.lay(GROUND, ring)
+    plate.lay(plate.slope(PALE, GOLD, 0.6, 0.8), up)
+    plate.lay(plate.slope(DARK, DEEP, 0.6, 0.8), down)
+    plate.circle(look.bar, look.line, plate.slope(PALE, GOLD, 0.6, 0.8))
+    plate.circle(look.mouth, 0.55 * look.line, GOLD)
+    plate.lay(WHITE, plate.within(np.hypot(plate.x, plate.y + look.bar) - look.now) * (look.now > 0))
+    return plate.picture(look.margin)
 
 
 if __name__ == "__main__":
     folder = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), "..", "..", "assets", "app")
     os.makedirs(folder, exist_ok=True)
-    draw(False).save(os.path.join(folder, "icon.png"), optimize=True)
-    draw(True).resize((256, 256), Image.LANCZOS).save(os.path.join(folder, "icon-small.png"), optimize=True)
+    draw(LARGE).save(os.path.join(folder, "icon.png"), optimize=True)
+    draw(SMALL).resize((256, 256), Image.LANCZOS).save(os.path.join(folder, "icon-small.png"), optimize=True)

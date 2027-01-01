@@ -50,7 +50,7 @@ namespace
 	bool isBlack(int note) { return juce::MidiMessage::isMidiNoteBlack(note); }
 }
 
-PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), keeper(context.processor.getLiveKeeper()), ruled(wanted == Ruler::With), voiceTools(context), fluteTools(context), preview(context), brushes(context, shared), drones(context)
+PhraseRoll::PhraseRoll(UiContext &context, PhraseSheet &shared, Ruler wanted) : PhraseBoard(shared), followLive(context.view.pagesFollow), size(context.view.noteSize), keeper(context.processor.getLiveKeeper()), ruled(wanted == Ruler::With), voiceTools(context), fluteTools(context), preview(context), brushes(context, shared), drones(context)
 {
 	setName("Phrase notes");
 	addAndMakeVisible(brushes);
@@ -688,6 +688,11 @@ void PhraseRoll::paintRuler(juce::Graphics &g) const
 juce::String PhraseRoll::describe(juce::Point<float> position) const
 {
 	const auto &p = sheet.drawn();
+	const auto scaled = [this](int key)
+	{
+		const auto shift = TuningShifts::said(TuningShifts::at(sheet.getVoice().tuned, key));
+		return shift.isEmpty() ? shift : " " + shift;
+	};
 	if (sheet.drawn().drawnRoll())
 	{
 		const double pitch = sheet.drawn().paint ? scaleKey(pitchUnder(position, {})) : pitchUnder(position, {});
@@ -697,11 +702,11 @@ juce::String PhraseRoll::describe(juce::Point<float> position) const
 	if (const auto i = noteAt(p, position))
 	{
 		const double fall = instrument::NoteTraits::fall(p, p.notes[*i], sheet.getVoice());
-		return juce::String(instrument::Tuning::noteName(p.notes[*i].note)) + "   velocity " + juce::String(juce::roundToInt(100.0f * p.notes[*i].velocity)) + " %" +
+		return juce::String(instrument::Tuning::noteName(p.notes[*i].note)) + scaled(p.notes[*i].note) + "   velocity " + juce::String(juce::roundToInt(100.0f * p.notes[*i].velocity)) + " %" +
 			(fall > 0.0 ? "   dies away in " + juce::String(fall, 1) + " s" : juce::String()) + fingersOf(p.notes[*i].note);
 	}
 	const int key = juce::jlimit(0, 127, frame.note(position.y));
-	return juce::String(instrument::Tuning::noteName(key)) + fingersOf(key);
+	return juce::String(instrument::Tuning::noteName(key)) + scaled(key) + fingersOf(key);
 }
 
 PhraseRoll::Drag PhraseRoll::dragAt(const Phrase &p, const juce::MouseEvent &e) const
@@ -1187,10 +1192,11 @@ bool PhraseRoll::addNote(juce::Point<float> position, const juce::ModifierKeys &
 		return false;
 	PhraseNote n;
 	n.start = t;
-	n.length = std::min(sheet.snap > 0.0 ? sheet.snap : instrument::SEQ_STEP_IN_QUARTERS, p.length - t);
+	n.length = std::min(size.next(sheet.snap, sheet.snap > 0.0 ? sheet.snap : instrument::SEQ_STEP_IN_QUARTERS), p.length - t);
 	n.note = juce::jlimit(instrument::SEQ_NOTE_MIN, instrument::SEQ_NOTE_MAX, frame.note(position.y));
 	if (flute.natural)
 		n.note = flute.keyOf(flute.harmonicOf(n.note));
+	n.length = PhraseEdit::roomFor(p, n); // never over the next one
 	n.settle(p.quantize.on());
 	if (std::any_of(p.notes.begin(), p.notes.end(), [&](const auto &other)
 		{ return other.start <= t && PhraseEdit::unison(n, other); }))
@@ -1578,6 +1584,8 @@ void PhraseRoll::mouseUp(const juce::MouseEvent &e)
 	}
 	else if (drag == Drag::Move && !moved && !e.mods.isShiftDown())
 		take({grabbed});
+	if ((drag == Drag::End || drag == Drag::Start) && moved && !taken.empty())
+		size.keep(taken.front().length, sheet.snap);
 	if (drag == Drag::Velocity && moved)
 		preview.once(grabbed.note, shaded(grabbed.velocity, e.position.y));
 	else

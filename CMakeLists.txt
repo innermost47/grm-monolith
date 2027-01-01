@@ -487,6 +487,8 @@ target_sources(GrmMonolith PRIVATE
     src/core/dice/NoteDice.cpp
     src/core/feel/answer/LiveKeeper.cpp
     src/core/modules/PlayerLinks.cpp
+    src/core/modules/SungKeys.cpp
+    src/core/modules/KeptPlaces.cpp
     src/core/modules/PlayerSounds.cpp
     src/core/sequencer/RecordPad.cpp
     src/core/scenes/SceneLaunch.cpp
@@ -504,6 +506,7 @@ target_sources(GrmMonolith PRIVATE
     src/core/projects/StandaloneSession.cpp
     src/core/modules/ModuleSounds.cpp
     src/core/projects/Preferences.cpp
+    src/core/tuning/SharedTuning.cpp
     src/core/tuning/TuningLibrary.cpp
     src/core/sequencer/EditHistory.cpp
     src/core/gestures/GesturePreview.cpp
@@ -612,6 +615,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/keys/DroneMarks.cpp
     src/widgets/keys/MouthMarks.cpp
     src/widgets/keys/PianoKeys.cpp
+    src/widgets/keys/KeyMarks.cpp
     src/widgets/knobs/KnobSheet.cpp
     src/widgets/mix/Fader.cpp
     src/widgets/mix/MixerStrip.cpp
@@ -687,6 +691,7 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/rolls/voice/SongField.cpp
     src/widgets/rolls/voice/SongDicePanel.cpp
     src/widgets/rolls/voice/SongKeys.cpp
+    src/widgets/rolls/voice/SungKeysButton.cpp
     src/widgets/rolls/voice/SongLine.cpp
     src/widgets/rolls/voice/SongPage.cpp
     src/widgets/rolls/voice/VoicePanel.cpp
@@ -703,12 +708,11 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/knobs/ValueKnob.cpp
     src/widgets/rolls/phrase/PhraseEditor.cpp
     src/widgets/rolls/RollCard.cpp
+    src/widgets/sequencer/tracks/TrackOff.cpp
     src/widgets/rolls/LanePhrase.cpp
     src/widgets/sequencer/tracks/TrackKnobs.cpp
     src/widgets/rolls/RollPicker.cpp
     src/widgets/rolls/FluteTools.cpp
-    src/widgets/rolls/RollOffer.cpp
-    src/widgets/rolls/RollPill.cpp
     src/widgets/rolls/RollChoice.cpp
     src/widgets/rolls/StringsRoll.cpp
     src/style/RollSketch.cpp
@@ -755,9 +759,13 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/sequencer/TransportBar.cpp
     src/widgets/projects/LibraryMenu.cpp
     src/widgets/bodies/ResponseView.cpp
-    src/widgets/keys/TuningColumn.cpp
-    src/widgets/keys/TuningMenu.cpp
-    src/widgets/keys/TuningScale.cpp
+    src/widgets/keys/tuning/TuningColumn.cpp
+    src/widgets/keys/tuning/SharedNote.cpp
+    src/widgets/keys/tuning/TuningEvery.cpp
+    src/widgets/keys/tuning/TuningRows.cpp
+    src/widgets/keys/tuning/TuningShifts.cpp
+    src/widgets/keys/tuning/TuningMenu.cpp
+    src/widgets/keys/tuning/TuningScale.cpp
     src/widgets/gestures/WaveView.cpp
     src/widgets/pages/BodyPage.cpp
     src/widgets/pages/ChikariPage.cpp
@@ -790,6 +798,7 @@ target_sources(GrmMonolith PRIVATE
     src/style/SketchShapes.cpp
     src/style/Skins.cpp
     src/style/Textures.cpp
+    src/style/TuningTint.cpp
     src/style/bodies/BarDrawing.cpp
     src/style/bodies/BellDrawing.cpp
     src/style/bodies/InstrumentDrawing.cpp

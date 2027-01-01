@@ -7,11 +7,11 @@
 
 namespace
 {
-	constexpr int GAP = 5, AFTER_NAME = 2, MOST_BUTTON = 24, MOST_DIAL = 40, PAD = 8, OFFER = 20; // px
+	constexpr int GAP = 5, AFTER_NAME = 2, MOST_BUTTON = 24, MOST_DIAL = 40, PAD = 8; // px
 	constexpr float CORNER = 10.0f, EDGE = 1.5f;
 }
 
-TrackLine::TrackLine(UiContext &context, int m, StepSheet &shared) : ui(context), module(m), fold(context, m, FoldButton::Track::Folded), switches(context, m), patterns(context, m, shared.clipboard), glance(context, m, shared), dial(context, m), rolls(context, m), ribbons(context, m)
+TrackLine::TrackLine(UiContext &context, int m, StepSheet &shared) : ui(context), module(m), fold(context, m, FoldButton::Track::Folded), switches(context, m), patterns(context, m, shared.clipboard), glance(context, m, shared), dial(context, m), asleep(context, m), ribbons(context, m)
 {
 	setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "line");
 	setWantsKeyboardFocus(true); // for the shortcuts, which the sequencer hears
@@ -25,7 +25,7 @@ TrackLine::TrackLine(UiContext &context, int m, StepSheet &shared) : ui(context)
 	dial.setName(juce::String(instrument::ParameterRegistry::modulePrefix(m)) + "line_dial");
 	dial.setInterceptsMouseClicks(false, false); // a click chooses the track, there as elsewhere
 	addAndMakeVisible(dial);
-	addChildComponent(rolls);
+	addChildComponent(asleep);
 	addChildComponent(ribbons);
 	ui.frames.add(this);
 	refresh();
@@ -37,17 +37,18 @@ void TrackLine::refresh()
 {
 	shown = ui.modules.version();
 	itself = ui.modules.of(module).playsItself();
-	glance.setVisible(!itself);
+	off = TrackOff::isDue(ui, module);
+	glance.setVisible(!itself && !off);
+	asleep.setVisible(off);
+	dial.setVisible(!off);
 	ribbons.setVisible(itself);
-	offers = RollOffer::isDue(ui, module);
-	rolls.setVisible(offers);
 	resized();
 	repaint();
 }
 
 void TrackLine::frame(double)
 {
-	if (isShowing() && (shown != ui.modules.version() || itself != ui.modules.of(module).playsItself() || (offers != RollOffer::isDue(ui, module) && !glance.isMouseOver()))) // the steps do not move under the hand that writes them
+	if (isShowing() && (shown != ui.modules.version() || itself != ui.modules.of(module).playsItself() || off != TrackOff::isDue(ui, module)))
 		refresh();
 	if (const bool now = ui.view.track.load() == module; std::exchange(chosen, now) != now)
 		repaint();
@@ -66,9 +67,8 @@ void TrackLine::resized()
 	fold.setBounds(getLocalBounds().withRight(switches.getX() - GAP));
 	patterns.setBounds(area.removeFromLeft(trackHead::patternsWidth(getWidth())).reduced(0, 3));
 	area = area.withTrimmedLeft(PAD).withTrimmedRight(PAD);
-	if (offers)
-		area.removeFromLeft(PAD + rolls.place(area.withWidth(area.getWidth() / 2).withSizeKeepingCentre(area.getWidth() / 2, juce::jmin(OFFER, area.getHeight()))));
 	glance.setBounds(area);
+	asleep.setBounds(area);
 	ribbons.setBounds(glance.getBounds().reduced(0, 3)); // its time runs above that of the others
 }
 

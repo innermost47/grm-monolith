@@ -15,6 +15,7 @@
 #include "widgets/shell/WindowSize.h"
 #include "widgets/home/HomePanel.h"
 #include "widgets/visit/Visit.h"
+#include "widgets/shell/TipWindow.h"
 #include "widgets/shell/UiContext.h"
 
 class GrmMonolithAudioProcessor;
@@ -90,7 +91,7 @@ private:
 	int knownRoutes = -1;
 	juce::SharedResourcePointer<UpdateChecker> updates;
 	juce::Component tips; // over everything: a tip grows with the window, and keeps its size in a small one
-	juce::TooltipWindow tooltipWindow{&tips, TOOLTIP_DELAY_MS};
+	TipWindow tooltipWindow{&tips, TOOLTIP_DELAY_MS, context.tips};
 	juce::VBlankAttachment vblankAttachment;
 
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(GrmMonolithPluginEditor)

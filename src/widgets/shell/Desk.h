@@ -14,7 +14,7 @@
 #include "widgets/projects/ProjectBar.h"
 #include "widgets/sequencer/SequencerDock.h"
 #include "widgets/sequencer/TransportBar.h"
-#include "widgets/keys/TuningColumn.h"
+#include "widgets/keys/tuning/TuningColumn.h"
 
 // Everything the window shows under its dialogs: the bar at the top, the views, what is docked below, the tuning. Built again
 // when the look of the project changes.

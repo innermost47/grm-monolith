@@ -21,6 +21,7 @@ GrmMonolithPluginEditor::GrmMonolithPluginEditor(GrmMonolithAudioProcessor &p, j
 	  vblankAttachment(this, [this](double timestampSec) { frame(timestampSec); })
 {
 	light.rest(*processor.readBodies(true));
+	context.tips = processor.preferences().showsTips();
 	contentRoot.setName(ui::CONTENT_NAME);
 	addAndMakeVisible(contentRoot);
 	contentRoot.addChildComponent(learnMark);

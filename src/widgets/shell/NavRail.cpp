@@ -18,7 +18,7 @@ class NavRail::Item final : public juce::Button
 {
 public:
 	enum class Kind { View, Panel };
-	Item(const juce::String &name, ui::IconId shown, Kind of, SideTip &shares) : juce::Button(name), icon(shown), kind(of), tip(shares)
+	Item(const juce::String &name, ui::IconId shown, Kind of, SideTip &shares, const bool &wanted) : juce::Button(name), icon(shown), kind(of), tip(shares), tips(wanted)
 	{
 		setMouseCursor(juce::MouseCursor::PointingHandCursor);
 	}
@@ -28,7 +28,8 @@ private:
 	void mouseEnter(const juce::MouseEvent &e) override
 	{
 		juce::Button::mouseEnter(e);
-		tip.showBeside(*this, said());
+		if (tips)
+			tip.showBeside(*this, said());
 	}
 	void mouseExit(const juce::MouseEvent &e) override
 	{
@@ -55,6 +56,7 @@ private:
 	const ui::IconId icon;
 	const Kind kind;
 	SideTip &tip;
+	const bool &tips;
 };
 
 NavRail::NavRail(UiContext &context) : ui(context), mark(context)
@@ -63,7 +65,7 @@ NavRail::NavRail(UiContext &context) : ui(context), mark(context)
 	const auto named = [](MainView view) { return juce::String(instrument::MAIN_VIEW_NAMES[static_cast<int>(view)]); };
 	const auto make = [this](const juce::String &name, ui::IconId icon, Item::Kind kind, std::function<void()> click)
 	{
-		auto item = std::make_unique<Item>(name, icon, kind, tip);
+		auto item = std::make_unique<Item>(name, icon, kind, tip, ui.tips);
 		item->onClick = std::move(click);
 		addAndMakeVisible(*item);
 		return item;

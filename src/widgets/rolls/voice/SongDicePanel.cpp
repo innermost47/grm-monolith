@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/rolls/voice/SongDicePanel.h"
+#include <utility>
 #include "core/player/speech/SpokenSounds.h"
 #include "models/window/ui.hpp"
 
@@ -12,6 +13,11 @@ namespace
 {
 	constexpr int TITLE = 24, BUTTON = 26, GAP = 6, TOLD = 28, RENEW = 104; // px
 	constexpr const char *PLACES[] = {"Struck on the first", "Struck on the second", "Struck on the third from the end", "Struck before the last", "Struck on the last", "Struck where each word wants"};
+
+	constexpr const char *REASONS[][2] = {{"", ""},
+										  {"Every line is locked: the dice write four more, under them.", "The padlock of a line, open, lets them change it."},
+										  {"Every line is locked, and the page is full.", "Open the padlock of a line to roll its words."},
+										  {"The notes of this roll are locked.", "Open their padlock, over the roll, to roll the words."}};
 
 	juce::String signs(const Tongue::Sounds &all, const char *between = "")
 	{
@@ -26,32 +32,50 @@ SongDicePanel::SongDicePanel(juce::Colour ink)
 {
 	const auto &p = ui::palette();
 	setName("Dice of the words");
-	verse.setTooltip("Other words, in the same tongue. The lines that are locked stay, and are still answered.");
-	tongue.setTooltip("Another tongue, that nobody speaks: its sounds, its syllables, its words. And a verse said in it.");
 	renew.setName("New words each turn");
-	renew.setTooltip("The words change each time the song comes round, once they have been sung");
 	verse.onClick = [this] { onVerse(); };
 	tongue.onClick = [this] { onTongue(); };
+	more.onClick = [this] { onMore(); };
 	renew.onClick = [this] { onRenew(!shown.renews); };
 	renew.setColour(juce::TextButton::buttonOnColourId, juce::Colour(p.goldLight));
 	renew.setColour(juce::TextButton::textColourOnId, juce::Colour(p.obsidian));
-	rhymes.setTooltip("Which lines rhyme, four by four");
 	rhymes.setLit(ink, juce::Colour(p.obsidian));
 	rhymes.onChoose = [this](int one) { onScheme(static_cast<RhymeScheme>(one)); };
-	for (auto *button : {&verse, &tongue, &renew})
+	for (auto *button : {&verse, &tongue, &more, &renew})
 	{
 		button->setMouseClickGrabsKeyboardFocus(false);
 		addAndMakeVisible(button);
 	}
 	addAndMakeVisible(rhymes);
-	show({}, false);
+	explain();
+	show({}, Shut::Open, true);
 }
 
-void SongDicePanel::show(const instrument::SongDice &dice, bool locked)
+// What each of them does or, all greyed, what opens them again.
+void SongDicePanel::explain()
+{
+	const juce::String why = REASONS[static_cast<int>(shut)][0] + juce::String(" ") + REASONS[static_cast<int>(shut)][1];
+	const bool closed = shut == Shut::Full || shut == Shut::Notes;
+	const auto say = [&](juce::SettableTooltipClient &one, const char *does) { one.setTooltip(closed ? why : juce::String(does)); };
+	say(verse, "Other words, in the same tongue. The lines that are locked stay, and are still answered.");
+	say(tongue, "Another tongue, that nobody speaks: its sounds, its syllables, its words. And a verse said in it.");
+	say(more, room ? "Four more lines under the song, in the same tongue, that answer each other. Those that are there stay as they are."
+				   : "The page is full: some of its lines have to go before others come");
+	say(renew, shut == Shut::Lines ? "Every line is locked: none of them can change. Open the padlock of a line." : "The words change each time the song comes round, once they have been sung");
+	say(rhymes, "Which lines rhyme, four by four");
+}
+
+void SongDicePanel::show(const instrument::SongDice &dice, Shut now, bool hasRoom)
 {
 	for (auto *part : std::initializer_list<juce::Component *>{&verse, &tongue, &rhymes})
-		part->setEnabled(!locked);
-	renew.setEnabled(!locked);
+		part->setEnabled(now == Shut::Open || now == Shut::Lines);
+	more.setEnabled(hasRoom && now != Shut::Notes);
+	renew.setEnabled(now == Shut::Open || (now != Shut::Notes && dice.renews)); // what is on can still be turned off
+	if ((std::exchange(shut, now) != now) | (std::exchange(room, hasRoom) != hasRoom))
+	{
+		explain();
+		repaint();
+	}
 	if (dice == shown && sounds.isNotEmpty())
 		return;
 	shown = dice;
@@ -77,6 +101,8 @@ void SongDicePanel::resized()
 {
 	auto area = getLocalBounds().withTrimmedTop(TITLE);
 	auto row = area.removeFromTop(BUTTON);
+	more.setBounds(row.removeFromRight(RENEW)); // over the other one of that width
+	row.removeFromRight(GAP);
 	verse.setBounds(row.removeFromLeft((row.getWidth() - GAP) / 2));
 	tongue.setBounds(row.withTrimmedLeft(GAP));
 	area.removeFromTop(GAP);
@@ -95,9 +121,10 @@ void SongDicePanel::paint(juce::Graphics &g)
 	g.setColour(juce::Colour(p.warmWhite));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular, juce::Font::bold));
 	g.drawText("Dice", getLocalBounds().removeFromTop(TITLE), juce::Justification::centredLeft);
-	g.setColour(juce::Colour(p.mediumGrey));
+	const bool open = shut == Shut::Open;
+	g.setColour(juce::Colour(open ? p.mediumGrey : p.goldLight));
 	g.setFont(juce::FontOptions(ui::Typography{}.sm));
 	auto area = told;
-	g.drawFittedText(sounds, area.removeFromTop(TOLD / 2), juce::Justification::centredLeft, 1, 0.7f);
-	g.drawText(habits, area, juce::Justification::centredLeft, true);
+	g.drawFittedText(open ? sounds : juce::String(REASONS[static_cast<int>(shut)][0]), area.removeFromTop(TOLD / 2), juce::Justification::centredLeft, 1, 0.7f);
+	g.drawFittedText(open ? habits : juce::String(REASONS[static_cast<int>(shut)][1]), area, juce::Justification::centredLeft, 1, 0.7f);
 }

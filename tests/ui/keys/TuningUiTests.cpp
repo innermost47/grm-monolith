@@ -7,8 +7,9 @@
 #include "models/bodies/ExciterType.hpp"
 #include "models/bodies/ModuleGeom.hpp"
 #include "support/stage/EditorHarness.hpp"
-#include "widgets/keys/TuningColumn.h"
-#include "widgets/keys/PitchMenu.hpp"
+#include "widgets/keys/tuning/TuningColumn.h"
+#include "widgets/keys/tuning/TuningMenu.h"
+#include "widgets/keys/tuning/PitchMenu.hpp"
 
 // The column of the tunings: one scale for each module, chosen by name, set by hand, counted from a tonic, kept by the user.
 int main()

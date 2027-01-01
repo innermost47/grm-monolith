@@ -5,7 +5,7 @@
 #include "core/strings/sympathetic/TarabTuning.h"
 #include "core/tuning/Tuning.h"
 #include "style/MenuPlace.h"
-#include "widgets/keys/PitchMenu.hpp"
+#include "widgets/keys/tuning/PitchMenu.hpp"
 
 using namespace instrument;
 

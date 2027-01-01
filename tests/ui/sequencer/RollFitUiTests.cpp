@@ -10,11 +10,14 @@
 #include "models/bodies/ModuleGeom.hpp"
 #include "models/strings/StringSet.hpp"
 #include "widgets/modules/ModuleShelf.h"
-#include "widgets/rolls/RollOffer.h"
+#include "core/sequencer/tracks/OpenTracks.h"
+#include "widgets/modules/ModulePowerSwitch.h"
+#include "widgets/rolls/RollPicker.h"
 #include "widgets/sequencer/PatternKeys.h"
 #include "widgets/sequencer/SceneSelector.h"
 #include "widgets/sequencer/tracks/TrackLane.h"
 #include "widgets/sequencer/tracks/TrackLine.h"
+#include "widgets/sequencer/tracks/TrackOff.h"
 
 using namespace grmtest;
 using namespace grmtest::editor;
@@ -44,7 +47,16 @@ namespace
 				knob(m, "geom", GEOM_PLATE);
 			}
 			module(0);
+			unfold(true);
 		}
+		void unfold(bool all) // every track, or that of the module alone
+		{
+			OpenTracks(processor->viewState().openTracks, processor->viewState().track, NUM_MODULES).setAll(all);
+			if (!all)
+				processor->viewState().openTracks.store(OpenTracks::AS_CHOSEN);
+			frames(*editor);
+		}
+		TrackLane *lane(int track) { return named<TrackLane>(*editor, "m" + juce::String(track + 1) + "_track"); }
 		void knob(int m, const char *suffix, float value)
 		{
 			set(processor->getAPVTS(), "m" + juce::String(m) + "_" + suffix, value);
@@ -55,11 +67,11 @@ namespace
 			processor->viewState().module.store(which);
 			frames(*editor);
 		}
-		RollOffer *offer(int track = 0) { return named<RollOffer>(*editor, "m" + juce::String(track + 1) + "_rolls"); }
+		RollPicker *offer(int track = 0) { return lane(track) != nullptr ? named<RollPicker>(*lane(track), "Rolls") : nullptr; }
+		juce::Button *card(RollKind kind, int track) { return offer(track) != nullptr ? named<juce::Button>(*offer(track), juce::String("Use ") + rollInfo(kind).name) : nullptr; }
 		bool take(RollKind kind, int track = 0)
 		{
-			auto *row = offer(track);
-			auto *one = row != nullptr ? row->pill(kind) : nullptr;
+			auto *one = card(kind, track);
 			const bool hit = one != nullptr && one->isShowing() && clickWindow(*one, one->getLocalBounds().toFloat().getCentre(), 1);
 			frames(*editor);
 			return hit;
@@ -67,10 +79,9 @@ namespace
 		std::vector<RollKind> offered(int track = 0)
 		{
 			std::vector<RollKind> all;
-			if (const auto *row = offer(track))
-				for (int k = 0; k < ROLL_KINDS; ++k)
-					if (const auto *one = row->pill(static_cast<RollKind>(k)); one != nullptr && one->isVisible())
-						all.push_back(static_cast<RollKind>(k));
+			for (int k = 0; k < ROLL_KINDS; ++k)
+				if (card(static_cast<RollKind>(k), track) != nullptr)
+					all.push_back(static_cast<RollKind>(k));
 			return all;
 		}
 		void pattern(int slot, int track = 0)
@@ -155,12 +166,12 @@ namespace
 		for (int t = 0; t < NUM_MODULES; ++t)
 			all &= held(d.offered(t) == PLAIN && !d.chose(t), __LINE__);
 		preview(*d.editor, "build/claude/cap/rolls-offered.png");
-		check(all, "every track offers its rolls from the start, open or folded");
+		check(all, "every open track shows the cards of its rolls from the start");
 
 		// Chosen, undone, done again.
 		check(d.take(RollKind::Piano) && d.roll() == RollKind::Piano && d.offer() == nullptr && d.offered(1) == PLAIN, "a click chooses, and the row goes");
 		check(d.undo() && d.offered() == PLAIN && !d.chose() && d.redo() && d.roll() == RollKind::Piano && d.offer() == nullptr, "undone, it is offered again; done again, it is gone");
-		check(d.take(RollKind::Drone, 1) && d.roll(1) == RollKind::Drone && d.offer(1) == nullptr, "on a folded track as well");
+		check(d.take(RollKind::Drone, 1) && d.roll(1) == RollKind::Drone && d.offer(1) == nullptr, "on another track as well");
 		check(d.take(RollKind::Steps, 2) && d.roll(2) == RollKind::Steps && d.chose(2) && d.offer(2) == nullptr, "steps are a choice too");
 
 		// It is not asked again: another pattern, another scene, a track that is cleared.
@@ -185,21 +196,43 @@ namespace
 	void neverInTheWay()
 	{
 		Studio d;
-		auto &lane = *named<TrackLane>(*d.editor, "m1_track");
-		const auto stroke = lane.strokeAt(1);
-		const bool hit = clickWindow(lane, stroke, 1);
+		auto &lane = *d.lane(0);
+		clickWindow(lane, {static_cast<float>(d.offer()->getRight()) - 2.0f, 4.0f}, 1);
 		frames(*d.editor);
-		check(hit && d.notes().size() == 1 && d.offer() == nullptr && d.roll() == RollKind::Steps, "a click on a step writes it, and that is a choice");
+		check(d.notes().empty() && d.offer() != nullptr, "where the cards are, a click writes no step");
+		d.unfold(false);
 		auto &glance = named<TrackLine>(*d.editor, "m2_line")->getGlance();
 		const auto cell = glance.cell(0).getCentre();
 		const bool there = clickWindow(glance, cell, 1);
 		frames(*d.editor);
-		check(there && d.notes(1).size() == 1 && d.roll(1) == RollKind::Steps, "on a folded track as well");
+		check(there && d.notes(1).size() == 1 && d.roll(1) == RollKind::Steps && d.chose(1), "on a folded track, a click on a step writes it, and that is a choice");
+		d.unfold(true);
+		check(d.offer(1) == nullptr && d.lane(1)->getLoop().isShowing(), "open, it has its steps");
 
 		d.knob(3, "power", 0.0f);
-		const bool off = d.offer(2) == nullptr;
+		const auto asleep = [&](int track) { return named<TrackOff>(*d.editor, "m" + juce::String(track + 1) + "_off"); };
+		const bool off = d.offer(2) == nullptr && asleep(2) != nullptr && !d.lane(2)->getLoop().isShowing();
+		clickWindow(*d.lane(2), d.lane(2)->strokeAt(3), 1);
+		frames(*d.editor);
+		check(off && d.notes(2).empty(), "a module that is off has no steps either, to see or to touch: it says that it is off");
+		preview(*d.editor, "track-off.png");
+		auto *wakes = findVisible<ModulePowerSwitch>(*asleep(2), [](const auto &) { return true; });
+		check(wakes != nullptr && clickWindow(*wakes, wakes->getLocalBounds().toFloat().getCentre(), 1), "its switch is there");
+		frames(*d.editor);
+		check(asleep(2) == nullptr && d.offered(2) == PLAIN && d.undo() && asleep(2) != nullptr && d.redo() && d.offered(2) == PLAIN, "switched on, its cards come; undone, it sleeps again");
+		d.write(3, {{2, 50}});
+		d.knob(4, "power", 0.0f);
+		check(asleep(3) == nullptr && d.lane(3)->getLoop().isShowing(), "what is written on a module that is off stays in sight");
+		d.undo();
+		d.knob(4, "power", 1.0f);
+		d.knob(3, "power", 0.0f);
+		d.processor->viewState().track.store(0); // the one that stays open
+		d.unfold(false);
+		auto *line = named<TrackLine>(*d.editor, "m3_line");
+		check(line != nullptr && !line->getGlance().isShowing() && asleep(2) != nullptr, "folded too");
+		d.unfold(true);
 		d.knob(3, "power", 1.0f);
-		check(off && d.offered(2) == PLAIN, "a module that is off offers nothing");
+		check(d.offered(2) == PLAIN, "on again, it offers its rolls");
 
 		d.knob(4, "geom", GEOM_STRING);
 		d.knob(4, "exciter", ExciterPluck);

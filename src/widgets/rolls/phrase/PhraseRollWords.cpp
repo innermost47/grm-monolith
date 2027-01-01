@@ -36,7 +36,7 @@ namespace
 void PhraseRoll::setVoice(bool roll, bool says, double seconds)
 {
 	const bool was = voiceTools.isVisible();
-	voiceTools.refresh(roll, sheet.isLocked(NOTE_LANE));
+	voiceTools.refresh(roll, sheet.isLocked(NOTE_LANE), sheet.getTrack());
 	secondsPerQuarter = juce::jmax(1.0e-3, seconds);
 	if (was != roll)
 	{

@@ -3,9 +3,8 @@
 #pragma once
 #include <memory>
 #include "widgets/modules/ModuleTabs.h"
-#include "widgets/keys/TuningScale.h"
 
-// How the modules are tuned: their letters, and the scale of the chosen one.
+// How the modules are tuned: their letters, All under them, and the scale of the one that is chosen, or of the four of them at once.
 class TuningColumn final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -20,6 +19,7 @@ private:
 	void showScale();
 	UiContext &ui;
 	ModuleTabs letters;
-	std::unique_ptr<TuningScale> scale;
-	int shown = -1;
+	juce::TextButton every{"All"};
+	std::unique_ptr<juce::Component> scale;
+	int shown = -1; // the module, or EVERY
 };

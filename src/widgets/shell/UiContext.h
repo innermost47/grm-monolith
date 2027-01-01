@@ -38,6 +38,7 @@ struct UiContext
 	std::function<void(juce::Component &target, juce::Rectangle<int> area)> markLearning; // this button waits for its pad
 	bool blink = true; // of a MIDI controller to learn
 	bool visiting = false; // the views go by on their own: what is docked stays as it was left
+	bool tips = true; // the words that come beside what the mouse is on (Preferences)
 	BeatLight beat;	   // of what waits for its bar: a scene, a track
 	LetterOwners letters;
 	MappingSpots spots; // what a controller can move, wherever it shows

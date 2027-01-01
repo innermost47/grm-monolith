@@ -80,7 +80,13 @@ int main()
 	check(centred, "every icon stands in the middle of its button");
 
 	// Each track has its bars, and a dial that turns with them.
+	auto &sounds = w.processor->getAPVTS();
+	set(sounds, "m2_geom", static_cast<float>(GEOM_STRING)); // a module that is off has no steps to show
+	set(sounds, "m2_exciter", static_cast<float>(ExciterPluck));
 	auto &lane = w.lane(1);
+	frames(*w.editor);
+	const auto inSteps = [&] { const bool chosen = press(lane, "Use Steps"); frames(*w.editor); return chosen && !press(lane, "Use Steps"); };
+	check(inSteps(), "the card of the steps is taken, and the cards are gone");
 	auto &loop = lane.getLoop();
 	auto &dial = loop.getDial();
 	const auto bars = [&](int track) { return TrackBars::count(data, track); };
@@ -125,6 +131,7 @@ int main()
 	data.selectScene(3);
 	frames(*w.editor);
 	check(&w.lane(1) == &lane && bars(1) == 1 && dial.shown().bars == 1, "another scene has its own bars");
+	check(!press(lane, "Use Steps"), "and is written as the one before it");
 
 	auto &step = data.steps(1)[4];
 	const auto field = lane.field(4);
@@ -531,6 +538,8 @@ int main()
 	frames(*w.editor);
 	auto &dock = *named<SequencerDock>(*w.editor, "Sequencer dock");
 	auto &one = w.lane(0);
+	check(press(one, "Use Steps"), "a track that nobody wrote on asks first");
+	frames(*w.editor);
 	const auto key = [&](int code, int modifiers = juce::ModifierKeys::commandModifier) { return dock.keyPressed(juce::KeyPress(code, modifiers, 0)); };
 	const auto lit = [&](int track, std::vector<int> wanted)
 	{

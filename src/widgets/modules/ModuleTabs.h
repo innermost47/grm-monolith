@@ -16,6 +16,8 @@ public:
 	explicit ModuleTabs(UiContext &context, Size size = Size::Names, Of whose = Of::Views);
 	~ModuleTabs() override;
 
+	std::function<void()> onPick; // one is clicked, even the one that is there
+	void setLit(bool on) { lit = on; } // unlit: the choice is elsewhere, and none of them shows it
 	std::function<void(int)> onChoose; // the view already remembers it
 	void resized() override;
 	int preferredHeight() const;
@@ -27,9 +29,10 @@ private:
 	int columns() const;
 	int rows() const;
 	UiContext &ui;
-	int chosen() const { return (whose == Of::Sequencer ? ui.view.track : ui.view.module).load(); }
+	int chosen() const { return !lit ? -1 : (whose == Of::Sequencer ? ui.view.track : ui.view.module).load(); }
 	const Size size;
 	const Of whose;
+	bool lit = true;
 	std::vector<std::unique_ptr<Tab>> tabs;
 	int shown = -1, names = -1; // the module, and the version of what they are called
 };

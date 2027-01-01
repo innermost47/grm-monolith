@@ -44,7 +44,7 @@ HomePanel::HomePanel(UiContext &context, ProjectFlow *projects, WindowSize windo
 	add("Folders", [alone] { return std::make_unique<HomeFolders>(alone); });
 	add("Display", [this, window]
 	{
-		return std::make_unique<HomeDisplay>(window, ui.processor.preferences(), [this]
+		return std::make_unique<HomeDisplay>(window, ui.processor.preferences(), ui.tips, [this]
 		{
 			ui.show(instrument::MainView::Look, -1);
 			onClose();

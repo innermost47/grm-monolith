@@ -240,6 +240,47 @@ namespace
 		press(*s.editor, "Dice line 1");
 		frames(*s.editor);
 		check(s.text(0) != first && s.text(1) == third, "one line alone: " + s.text(0));
+
+		// More of them than there are bars.
+		const auto of = [&](const juce::String &name) { return named<juce::Button>(*s.editor, name); };
+		const auto shownLines = [&] { return SongText(s.phrase(), s.data().trackGrid(s.data().shown(0)).barQuarters()).lines(); };
+		const auto was = s.phrase();
+		press(*s.editor, "More lines");
+		frames(*s.editor);
+		check(shownLines() == 6 && s.text(0) == SongText(was, 4.0).text(0) && s.text(1) == SongText(was, 4.0).text(1) && s.text(2).isNotEmpty() && s.text(5).isNotEmpty() && s.phrase().length == was.length,
+			  "four more lines, and those that were there stay: " + s.text(2) + " / " + s.text(3));
+		check(s.line(5) != nullptr, "they are in sight");
+		press(*s.editor, "More lines");
+		frames(*s.editor);
+		check(shownLines() == 10, "and four more");
+		s.undo();
+		s.undo();
+		check(s.phrase() == was, "each in one step");
+
+		// Every line locked: the dice write under them, and say so.
+		press(*s.editor, "Keep line 1");
+		frames(*s.editor);
+		press(*s.editor, "Keep line 2");
+		frames(*s.editor);
+		check(of("Verse")->isEnabled() && of("Tongue")->isEnabled() && of("More lines")->isEnabled() && !of("New words each turn")->isEnabled() && of("New words each turn")->getTooltip().contains("padlock"),
+			  "every line locked, the dice still have work; only the new words of each turn have none, and it says why");
+		preview(*s.editor, "song-locked.png");
+		press(*s.editor, "Verse");
+		frames(*s.editor);
+		check(shownLines() == 6 && s.text(0) == SongText(was, 4.0).text(0) && s.text(1) == SongText(was, 4.0).text(1), "Verse adds four lines under those that are locked");
+		preview(*s.editor, "song-more.png");
+		const auto fresh = s.text(3);
+		press(*s.editor, "Verse");
+		frames(*s.editor);
+		check(shownLines() == 6 && s.text(3) != fresh && s.text(1) == SongText(was, 4.0).text(1), "again, it changes the new ones");
+		for (int i = 0; i < 4; ++i) // both verses, both padlocks
+			s.undo();
+		check(s.phrase() == was, "undone, all of it");
+		auto shut = was;
+		shut.locked[NOTE_LANE] = true;
+		s.write(shut);
+		check(!of("Verse")->isEnabled() && !of("More lines")->isEnabled() && of("Verse")->getTooltip().contains("locked"), "a roll that is locked shuts them all, and they say why");
+		s.write(was);
 		s.undo();
 		check(s.text(0) == first && s.text(1) == third, "undone, the line is back");
 		press(*s.editor, "Tongue");
@@ -284,6 +325,66 @@ namespace
 		press(*s.editor, "Verse");
 		frames(*s.editor);
 		check(s.text(0).removeCharacters("_ ") + "|" + s.text(1).removeCharacters("_ ") == all, "a roll that is locked is not drawn over");
+	}
+
+	// The keys sing, another voice comes, then the first one again: they sing still. What a sound says itself is its own.
+	void remembered()
+	{
+		SongStudio s;
+		auto &names = s.processor->getPresetManager();
+		const auto choose = [&](const juce::String &title)
+		{
+			for (int i = 0; i < names.factoryNames().size(); ++i)
+				if (PresetManager::titleOf(names.factoryNames()[i]) == title)
+					s.processor->edits().choosePreset(1 + names.userPresetNames().size() + i);
+			flushChanges();
+			frames(*s.editor);
+		};
+		const auto on = [&](const char *id) { return s.processor->getAPVTS().getRawParameterValue("m1_" + juce::String(id))->load() >= 0.5f; };
+		enterRoll(*s.editor, 0, "Voice roll");
+		frames(*s.editor);
+		auto *keys = named<juce::Button>(*s.editor, "Keys sing the words");
+		check(keys != nullptr && keys->isShowing() && s.shown<SongPage>() == nullptr && !keys->getToggleState(), "the button is over the notes, before the words are opened");
+		preview(*s.editor, "voice-keys.png");
+		bool there = true;
+		for (const auto &[wide, high] : {std::pair{600, 420}, {900, 600}, {1200, 760}, {1900, 1060}})
+		{
+			s.editor->setSize(wide, high);
+			frames(*s.editor);
+			auto *one = named<juce::Button>(*s.editor, "Keys sing the words");
+			there &= one != nullptr && one->getWidth() >= 40 && one->getParentComponent()->getLocalBounds().contains(one->getBounds());
+		}
+		check(there, "in any window");
+		s.editor->setSize(1500, 940);
+		frames(*s.editor);
+		press(*s.editor, "Keys sing the words");
+		flushChanges();
+		check(on(vocal::WORD_KEYS_ID), "a click, and they sing");
+		choose("Man Singer");
+		check(!on(vocal::WORD_KEYS_ID), "another voice has no words");
+		choose("Singer with Words");
+		check(on(vocal::WORD_KEYS_ID), "the first one again: its keys sing, as they did");
+		s.processor->edits().move(false);
+		check(!on(vocal::WORD_KEYS_ID), "undone with its voice");
+		s.processor->edits().move(true);
+		check(on(vocal::WORD_KEYS_ID), "and done again");
+		juce::MemoryBlock saved;
+		s.processor->getStateInformation(saved);
+		choose("Speaking Voice");
+		check(on(vocal::MOUTH_KEYS_ID) && !on(vocal::WORD_KEYS_ID), "a voice whose keys are a mouth keeps them");
+		choose("Singer with Words");
+		check(on(vocal::WORD_KEYS_ID) && !on(vocal::MOUTH_KEYS_ID), "and lends them to nobody");
+		enterRoll(*s.editor, 0, "Voice roll");
+		press(*s.editor, "Keys sing the words");
+		flushChanges();
+		choose("Man Singer");
+		choose("Singer with Words");
+		check(!on(vocal::WORD_KEYS_ID), "turned off, they stay off");
+		s.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+		flushChanges();
+		choose("Man Singer");
+		choose("Singer with Words");
+		check(on(vocal::WORD_KEYS_ID), "a project that is opened again remembers too");
 	}
 
 	// The same settings among those of the keys of the module, and who hears whom.
@@ -356,6 +457,7 @@ int main()
 	keyed();
 	diced();
 	inFocus();
+	remembered();
 	followed();
 	std::printf("%d failures\n", failures);
 	return failures != 0;

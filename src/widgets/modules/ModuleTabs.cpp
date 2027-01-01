@@ -62,6 +62,8 @@ ModuleTabs::ModuleTabs(UiContext &context, Size wanted, Of theirs) : ui(context)
 		tabs.push_back(std::make_unique<Tab>(ui, m, size == Size::Names));
 		tabs.back()->onClick = [this, m]
 		{
+			if (onPick)
+				onPick();
 			if (whose == Of::Views)
 				return ui.view.module.store(m);
 			ui.view.oneTrack.store(true); // a roll that was opened from every track may give way to steps: still one track
@@ -87,7 +89,7 @@ void ModuleTabs::frame(double)
 		return;
 	for (int m = 0; m < static_cast<int>(tabs.size()); ++m)
 		tabs[static_cast<std::size_t>(m)]->setToggleState(m == now, juce::dontSendNotification);
-	if (onChoose)
+	if (onChoose && now >= 0)
 		onChoose(now);
 }
 

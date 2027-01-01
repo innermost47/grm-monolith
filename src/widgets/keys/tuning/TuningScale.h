@@ -6,7 +6,7 @@
 #include "widgets/modules/ModuleControlWatcher.h"
 #include "widgets/knobs/ParamKnob.h"
 #include "widgets/knobs/ParamMenu.h"
-#include "widgets/keys/TuningMenu.h"
+#include "widgets/keys/tuning/TuningMenu.h"
 
 // The scale one module plays: its name, the note it is counted from, and its twelve notes, C at the bottom, each with how far
 // it sits from equal temperament.

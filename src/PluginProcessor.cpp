@@ -260,9 +260,10 @@ float GrmMonolithAudioProcessor::roomNote(int module, int voice) const { return 
 unsigned GrmMonolithAudioProcessor::dronesOf(int module) const { return engine.shown().drones(module); }
 const instrument::SoundLight *GrmMonolithAudioProcessor::readLight() { return engine.readLight(); }
 
+// Only inside a host: the application has no button for it, its keys play notes, and a pad can learn any scene.
 bool GrmMonolithAudioProcessor::keysPlayScenes() const
 {
-	return static_cast<int>(midiModeParam->load()) == instrument::SEQ_MIDI_MODE_SCENES;
+	return isHostDriven() && static_cast<int>(midiModeParam->load()) == instrument::SEQ_MIDI_MODE_SCENES;
 }
 
 void GrmMonolithAudioProcessor::timerCallback()

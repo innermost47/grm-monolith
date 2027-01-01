@@ -71,6 +71,8 @@ instrument::NoteVoice TrackKnobs::voice() const
 	voice.breathes = instrument::place::isModule(track) && ui.modules.of(track).blows();
 	if (const auto *mode = ui.state.getRawParameterValue(juce::String(instrument::ParameterRegistry::modulePrefix(track)) + "voicing"))
 		voice.mode = ui.modules.of(track).heardVoicing(static_cast<instrument::Voicing>(juce::roundToInt(mode->load())));
+	if (instrument::place::isModule(track))
+		voice.tuned = ui.modules.shiftsOf(track);
 	voice.secondsPerQuarter = 60.0 / juce::jmax(1.0f, ui.processor.getSequencerData().displayedTempo());
 	return voice;
 }

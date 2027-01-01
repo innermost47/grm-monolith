@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/rolls/tongue/SongDicer.h"
+#include <algorithm>
 #include <cmath>
 #include <iterator>
 #include "core/rolls/sung/SongText.h"
@@ -43,8 +44,14 @@ namespace instrument
 	{
 		if (phrase.dice.tongue == nullptr)
 			return {};
+		const auto stays = [&](int line) { return only == EVERY ? phrase.dice.kept.count(line) != 0 : line != only; };
+		return answer(phrase, time, seed, {SongText(phrase, time.grid.barQuarters()).lines(), stays, [only](int line) { return line == only; }});
+	}
+
+	SongDicer::Lines SongDicer::answer(const Phrase &phrase, const Time &time, std::uint32_t seed, const Asked &wanted)
+	{
 		const SongText text(phrase, time.grid.barQuarters());
-		const auto count = static_cast<std::size_t>(text.lines());
+		const auto count = static_cast<std::size_t>(wanted.lines);
 		std::vector<VerseMaker::Line> asked(count);
 		std::vector<std::vector<bool>> holds(count); // of its notes, those that say nothing of their own
 		for (std::size_t i = 0; i < count; ++i)
@@ -53,7 +60,7 @@ namespace instrument
 			const auto notes = text.notesOf(line);
 			const auto words = text.words(line);
 			auto &one = asked[i];
-			one.stays = only == EVERY ? phrase.dice.kept.count(line) != 0 : line != only;
+			one.stays = wanted.stays(line);
 			if (one.stays && !words.empty() && !words.back().sounds.silent())
 				one.kept = words.back().sounds;
 			for (const auto &word : words)
@@ -61,7 +68,7 @@ namespace instrument
 					one.before.push_back(word.sounds);
 			if (notes.empty())
 			{
-				if (phrase.notes.empty() || !words.empty() || line == only)
+				if (phrase.notes.empty() || !words.empty() || wanted.always(line))
 					one.places = bare(time.grid);
 				continue;
 			}
@@ -102,7 +109,31 @@ namespace instrument
 	{
 		if (phrase.dice.tongue == nullptr)
 			tongue(phrase, ~seed);
-		const auto lines = verse(phrase, time, seed, only);
+		put(phrase, time, verse(phrase, time, seed, only));
+	}
+
+	int SongDicer::under(const Phrase &phrase, const Time &time)
+	{
+		const SongText text(phrase, time.grid.barQuarters());
+		int line = text.lines();
+		while (line > 0 && text.words(line - 1).empty())
+			--line;
+		return line;
+	}
+
+	int SongDicer::more(Phrase &phrase, const Time &time, std::uint32_t seed)
+	{
+		if (phrase.dice.tongue == nullptr)
+			tongue(phrase, ~seed);
+		const int first = under(phrase, time), end = std::min(first + STANZA, SungWord::MOST_LINES);
+		for (int line = first; line < end; ++line)
+			phrase.dice.kept.erase(line); // the padlock of a line that said nothing
+		put(phrase, time, answer(phrase, time, seed, {end, [first](int line) { return line < first; }, [first](int line) { return line >= first; }}));
+		return first;
+	}
+
+	void SongDicer::put(Phrase &phrase, const Time &time, const Lines &lines)
+	{
 		for (std::size_t i = 0; i < lines.size(); ++i)
 			if (lines[i])
 				SongText::setLine(phrase, time.grid.barQuarters(), static_cast<int>(i), *lines[i]);

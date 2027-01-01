@@ -40,6 +40,8 @@ namespace instrument
 				row(("curves" + juce::String(m + 1)).toRawUTF8(), s.curveHeights[static_cast<size_t>(m)], TALLEST);
 			row("laneCurveHeights", s.laneCurveHeights, TALLEST);
 			row("airBoards", s.airBoards, static_cast<int>(ViewState::AirBoard::Count) - 1);
+			for (auto *keys : {&s.sungKeys, &s.givenKeys})
+				row(keys == &s.sungKeys ? "sungKeys" : "givenKeys", *keys, static_cast<int>(ViewState::SungKeys::Count) - 1);
 			row("cards", s.cards, MOST_CARD_TURNS);
 			number("skin", s.look.skin, SkinCount);
 			for (int m = 0; m < NUM_MODULES; ++m)
@@ -57,6 +59,7 @@ namespace instrument
 			flag("pagesFollow", s.pagesFollow);
 			flag("curvesHidden", s.curvesHidden);
 			flag("oneTrack", s.oneTrack);
+			flag("tuneAll", s.tuneAll);
 			number("track", s.track, NUM_MODULES);
 			flag("phraseWhole", s.phraseWhole);
 			flag("oneOctave", s.oneOctave);

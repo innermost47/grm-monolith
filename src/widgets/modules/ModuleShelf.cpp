@@ -6,6 +6,7 @@
 #include "core/modules/ModuleSounds.h"
 #include "core/modules/PlayerLinks.h"
 #include "core/modules/PlayerSounds.h"
+#include "core/modules/SungKeys.h"
 #include "core/rolls/SoundRolls.h"
 
 using instrument::ModuleSounds;
@@ -83,7 +84,9 @@ bool ModuleShelf::take(const instrument::SoundEntry &entry)
 	{
 		edits.changeSound([&]
 		{
+			const instrument::SungKeys keys(ui.state, ui.processor.knobRests(), ui.view);
 			ModuleSounds::apply(ui.state, ui.processor.knobRests(), module, *sound);
+			keys.settle(!entry.mine, 1u << module);
 			// The user's own name goes on the instrument; the factory's is that of the instrument already.
 			const auto id = ui.modules.of(module).instrumentId();
 			ui.processor.nameInstrument(module, {entry.mine ? entry.name : juce::String(), id}, entry.name);
@@ -126,7 +129,9 @@ bool ModuleShelf::takeTogether(const instrument::SoundEntry &entry)
 	{
 		edits.changeSound([&]
 		{
+			const instrument::SungKeys keys(ui.state, ui.processor.knobRests(), ui.view);
 			PlayerSounds::apply(ui.state, ui.processor.knobRests(), places, *sound);
+			keys.settle(!entry.mine, taken);
 			for (const int place : places)
 				ui.processor.nameInstrument(place, {{}, ui.modules.of(place).instrumentId()}, {});
 		}, taken);

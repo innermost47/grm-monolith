@@ -3,7 +3,7 @@
 #include "widgets/modules/ModuleViews.h"
 #include "core/modules/ParameterRegistry.h"
 
-ModuleViews::ModuleViews(juce::AudioProcessorValueTreeState &state, const instrument::InstrumentNames &instruments) : given(instruments)
+ModuleViews::ModuleViews(juce::AudioProcessorValueTreeState &state, const instrument::InstrumentNames &instruments) : given(instruments), shifts(state, *this)
 {
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{

@@ -9,6 +9,8 @@
 #include "core/tuning/Tuning.h"
 #include "models/window/ui.hpp"
 #include "style/BrushStroke.h"
+#include "style/TuningTint.h"
+#include "widgets/keys/tuning/TuningShifts.h"
 
 using instrument::GestureTargets;
 using instrument::Phrase;
@@ -180,6 +182,13 @@ void PhrasePainter::notes(juce::Graphics &g, const ui::PhraseFrame &frame, const
 				g.reduceClipRegion(frame.area.withLeft(frame.x(audible)).toNearestInt());
 			g.setGradientFill(fading);
 			g.fillPath(ribbon);
+			if (const float shift = TuningShifts::at(voice.tuned, n.note); TuningTint::shows(shift))
+			{
+				if (moves || !n.contour.empty())
+					TuningTint::edge(g, centres, widths, shift, colour.getFloatAlpha());
+				else
+					TuningTint::wash(g, ribbon, box, shift, colour.getFloatAlpha());
+			}
 		}
 		if (labels && frame.rowHeight() >= MIN_LABEL_ROW && box.getWidth() > 20.0f)
 		{

@@ -21,6 +21,7 @@ namespace instrument
 		bool pitched = true; // its keys are notes, not strokes on a head
 		bool sequenced = true; // its track plays it
 		bool breathes = false; // somebody blows or sings: the breaths of the phrase cut its notes
+		std::array<float, OCTAVE_SEMITONES> tuned{}; // cents from equal temperament, from C: the scale of its module
 		int group(int key) const
 		{
 			if (mode == Voicing::Mono || mode == Voicing::MonoLegato)
@@ -28,6 +29,6 @@ namespace instrument
 			const int slot = fades[static_cast<std::size_t>(key)].group;
 			return mode == Voicing::Poly ? -1 : slot;
 		}
-		bool operator==(const NoteVoice &o) const { return mode == o.mode && rest == o.rest && fades == o.fades && struck == o.struck && pitched == o.pitched && sequenced == o.sequenced && breathes == o.breathes && secondsPerQuarter == o.secondsPerQuarter; }
+		bool operator==(const NoteVoice &o) const { return tuned == o.tuned && mode == o.mode && rest == o.rest && fades == o.fades && struck == o.struck && pitched == o.pitched && sequenced == o.sequenced && breathes == o.breathes && secondsPerQuarter == o.secondsPerQuarter; }
 	};
 }

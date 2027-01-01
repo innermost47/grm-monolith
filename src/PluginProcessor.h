@@ -76,6 +76,7 @@ public:
 
 	// True inside a host: the host transport drives the sequencer (no internal play or tempo).
 	bool isHostDriven() const;
+	bool keysPlayScenes() const;
 	instrument::MidiLearnManager& getMidiLearnManager() { return midiLearn; }
 	instrument::MidiRoutes& midiRoutes() { return routes; }
 	instrument::PresetManager& getPresetManager() { return presets; }
@@ -174,7 +175,6 @@ private:
 	void nameChanged();
 	static BusesProperties makeBuses();
 	instrument::OutputBuses outputBuses(juce::AudioBuffer<float>& buffer);
-	bool keysPlayScenes() const;
 	void timerCallback() override;
 	unsigned openStems() const; // the separate outputs the host has enabled
 	void writeSound(const instrument::SceneSound& sound);

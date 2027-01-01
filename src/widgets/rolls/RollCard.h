@@ -14,8 +14,10 @@ public:
 
 	void paint(juce::Graphics &g) override;
 	void resized() override;
+	static constexpr int LOWEST = 58, NARROWEST = 138; // px: its name and its button, one under the other
 
 private:
+	void lieDown(juce::Rectangle<int> area); // the picture beside the words, in a lane that is not high
 	const instrument::RollKind kind;
 	juce::Colour ink;
 	juce::TextButton take;

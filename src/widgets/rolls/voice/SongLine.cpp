@@ -44,6 +44,7 @@ void SongLine::keep(bool isKept, bool locked)
 	kept.setToggleState(isKept, juce::dontSendNotification);
 	kept.setEnabled(!locked);
 	dice.setEnabled(!locked && !isKept);
+	dice.setTooltip(isKept ? "This line is locked: open its padlock to roll its words" : "Another line, that still rhymes");
 }
 
 void SongLine::resized()

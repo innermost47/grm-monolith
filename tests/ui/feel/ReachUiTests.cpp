@@ -219,7 +219,7 @@ int main()
 	{
 		const juce::String id(def.id);
 		const bool other = id.length() > 2 && id[0] == 'm' && id[2] == '_' && id[1] != '1'; // the four modules are alike
-		if (id == SEQ_MIDI_MODE_ID && named<juce::Component>(editor, "Keys play")) // the two words of the top bar
+		if (id == SEQ_MIDI_MODE_ID) // in a host only (TipsUi)
 			continue;
 		if (def.retired || other || seen.count(id) != 0 || gone.count(id) != 0)
 			continue;

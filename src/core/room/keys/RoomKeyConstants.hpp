@@ -21,6 +21,8 @@ namespace instrument::roomkeys
 			all.push_back(pointId(k));
 		return all;
 	}
+	// The switch, the depth and the turn that the four modules share: each scene has its own, as it has its own curves.
+	inline bool isOfScene(const std::string &id) { return id == ROOM_KEY_ID || id == ROOM_KEY_DEPTH_ID || id == ROOM_KEY_PHASE_ID; }
 	inline bool isCurve(const std::string &suffix) { return suffix.rfind(PREFIX, 0) == 0; }
 	// In the order of RoomKeyCurve.
 	constexpr const char *CURVES[] = {"Zone", "Narrow zone", "Wide zone", "Low keys near", "High keys near", "Always near", "Drawn"};

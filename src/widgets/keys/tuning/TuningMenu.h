@@ -8,11 +8,15 @@
 class TuningMenu final : public LibraryPill<instrument::TuningProfile>
 {
 public:
-	TuningMenu(UiContext &context, int module);
+	static constexpr int EVERY = -1;
+	TuningMenu(UiContext &context, int module); // or EVERY: what is taken goes to the four of them
 
 private:
+	const instrument::TuningProfile *known() const override;
+	juce::String unnamed() const override;
 	void addMore(juce::PopupMenu &menu) override;
 	void giveToAll();
 
 	UiContext &ui;
+	const int module;
 };

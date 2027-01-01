@@ -41,6 +41,7 @@ private:
 	bool showsOne() const { return phraseEditor.isOpen() || ui.view.oneTrack.load(); }
 	void showOne(bool one);
 	void pairWithModule(); // elsewhere than in Focus, one choice for both
+	bool hasRoll(int track) const;
 	void followTrack();
 	void refreshFolds();
 

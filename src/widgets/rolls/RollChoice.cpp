@@ -20,6 +20,13 @@ RollKind RollChoice::of(const UiContext &ui, int track)
 	return data.rollOf(data.shown(track));
 }
 
+bool RollChoice::isDue(const UiContext &ui, int track)
+{
+	const auto &data = ui.processor.getSequencerData();
+	const auto &module = ui.modules.of(track);
+	return !module.bodyOff() && !module.playsItself() && !data.choseRoll(data.shown(track));
+}
+
 const char *RollChoice::refusal(const UiContext &ui, int track, RollKind kind)
 {
 	const auto &module = ui.modules.of(track);

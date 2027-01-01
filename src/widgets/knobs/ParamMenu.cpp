@@ -3,7 +3,7 @@
 #include "widgets/knobs/ParamMenu.h"
 #include "models/window/ChoiceIconSet.hpp"
 #include "style/MenuPlace.h"
-#include "widgets/keys/PitchMenu.hpp"
+#include "widgets/keys/tuning/PitchMenu.hpp"
 
 ParamMenu::ParamMenu(UiContext &context, const juce::String &parameterId, juce::Colour colour, int first)
 	: ParamControl(context, parameterId, colour), pill(parameterId), names(parameter.getAllValueStrings()), firstChoice(first), count(names.size()),

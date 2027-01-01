@@ -35,9 +35,9 @@ namespace
 		auto *bar = named<juce::Button>(editor, "Link");
 		auto *play = named<juce::Button>(editor, "Play");
 		auto *tempo = named<juce::Slider>(editor, "Tempo");
-		auto *keys = named<Segments>(editor, "Keys play");
+		auto *triplets = named<juce::Button>(editor, "T"); // the last one before the load
 		auto *load = named<LoadView>(editor, "Load");
-		if (!held(bar && !bar->getToggleState() && play && tempo && keys && load && keys->getRight() <= load->getX(), __LINE__))
+		if (!held(bar && !bar->getToggleState() && play && tempo && triplets && load && triplets->getRight() <= load->getX(), __LINE__))
 			return 1;
 		const auto home = [&] { return named<HomePanel>(editor, "Home"); };
 		const auto close = [&] { editor.keyPressed(juce::KeyPress(juce::KeyPress::escapeKey)); frames(editor); };

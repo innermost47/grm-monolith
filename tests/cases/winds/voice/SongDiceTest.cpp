@@ -164,6 +164,26 @@ namespace grmtest
 			}
 			ok &= check(alike < 50, "another verse is really another one: " + std::to_string(alike) + " syllables of 500 are the same");
 			ok &= check(same == 0, "another line is never the same one (" + std::to_string(same) + " of 200)");
+			{
+				// Under a song, four by four, whether the roll has their bars or not.
+				auto longer = tune();
+				SongDicer::roll(longer, TIME, 21);
+				longer.dice.kept = {0, 2};
+				const auto short_ = page(longer);
+				bool right = SongDicer::more(longer, TIME, 22) == 4 && SongDicer::more(longer, TIME, 23) == 8;
+				const SongText whole(longer, BAR);
+				for (int i = 0; i < 4; ++i)
+					right &= whole.text(i).toStdString() == short_[static_cast<std::size_t>(i)];
+				for (int i = 4; i < 12; ++i)
+					right &= whole.text(i).isNotEmpty() && whole.waiting(i) > 0;
+				ok &= check(right && whole.lines() == 12 && longer.dice.kept == std::set<int>{0, 2} && rhyme(longer, 4, 5) && rhyme(longer, 10, 11), "four more lines at a time, that rhyme, under those that stay");
+				Phrase bare;
+				bare.length = 2.0 * BAR;
+				ok &= check(SongDicer::more(bare, TIME, 24) == 0 && SongText(bare, BAR).lines() == 4, "on a bare page, the first verse");
+				for (int i = 0; i < 200 && SongDicer::hasRoom(longer, TIME); ++i)
+					SongDicer::more(longer, TIME, static_cast<std::uint32_t>(i));
+				ok &= check(SongText(longer, BAR).lines() == SungWord::MOST_LINES && !SongDicer::hasRoom(longer, TIME), "until the page is full");
+			}
 			p.dice.kept = {0, 1, 2, 3};
 			const auto before = p;
 			SongDicer::roll(p, TIME, 6);

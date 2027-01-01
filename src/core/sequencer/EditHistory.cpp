@@ -6,6 +6,8 @@
 #include "core/modules/ParameterRegistry.h"
 #include "core/sequencer/PatternInstruments.h"
 #include "core/modules/PlayerLinks.h"
+#include "core/modules/SungKeys.h"
+#include "core/modules/KeptPlaces.h"
 #include "core/scenes/SceneBank.h"
 #include <algorithm>
 
@@ -275,8 +277,14 @@ namespace instrument
 			changeWholeSound([this, program]
 			{
 				const PlayerLinks players(processor.getAPVTS());
+				const SungKeys keys(processor.getAPVTS(), processor.knobRests(), processor.viewState());
+				const KeptPlaces places(processor.getAPVTS(), processor.knobRests());
 				processor.getPresetManager().loadProgram(program);
 				players.settleAnew();
+				const bool asSaved = processor.getPresetManager().isUserPreset(); // what the artist has saved comes back whole
+				keys.settle(!asSaved);
+				if (program > 0 && !asSaved) // the first one is to begin anew
+					places.restore();
 			});
 		});
 	}

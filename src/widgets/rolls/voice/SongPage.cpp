@@ -2,7 +2,6 @@
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/rolls/voice/SongPage.h"
 #include "PluginProcessor.h"
-#include "core/rolls/tongue/SongDicer.h"
 #include "models/window/ui.hpp"
 
 using instrument::NOTE_LANE;
@@ -46,8 +45,9 @@ void SongPage::setModule(int wanted)
 	told = nullptr;
 	keys = std::make_unique<SongKeys>(ui, module);
 	dice = std::make_unique<SongDicePanel>(ui::moduleColour(module));
-	dice->onVerse = [this] { roll(false, SongDicer::EVERY); };
-	dice->onTongue = [this] { roll(true, SongDicer::EVERY); };
+	dice->onVerse = [this] { settled ? more(false) : roll(false, SongDicer::EVERY); };
+	dice->onTongue = [this] { settled ? more(true) : roll(true, SongDicer::EVERY); };
+	dice->onMore = [this] { more(false); };
 	dice->onScheme = [this](instrument::RhymeScheme scheme) { choose([scheme](SongDice &d) { d.scheme = scheme; }, sheet.drawn().dice.tongue != nullptr); };
 	dice->onRenew = [this](bool on) { choose([on](SongDice &d) { d.renews = on; }, on && sheet.drawn().dice.tongue == nullptr); };
 	resized();
@@ -82,7 +82,13 @@ void SongPage::rebuild()
 		lines[i]->show(std::move(pieces[i]));
 		lines[i]->keep(sheet.drawn().dice.kept.count(static_cast<int>(i)) != 0, locked);
 	}
-	dice->show(sheet.drawn().dice, locked);
+	const auto &kept = sheet.drawn().dice.kept;
+	settled = count > 0;
+	for (std::size_t i = 0; i < count; ++i)
+		settled &= kept.count(static_cast<int>(i)) != 0;
+	const bool room = SongDicer::hasRoom(sheet.drawn(), time());
+	using Shut = SongDicePanel::Shut;
+	dice->show(sheet.drawn().dice, locked ? Shut::Notes : !settled ? Shut::Open : room ? Shut::Lines : Shut::Full, room);
 	lit = coming = -2; // to be lit again
 	this->place();
 }
@@ -164,7 +170,6 @@ void SongPage::roll(bool newTongue, int line, const std::function<void(SongDice 
 		return;
 	auto &random = juce::Random::getSystemRandom();
 	const auto tongue = static_cast<std::uint32_t>(random.nextInt()), verse = static_cast<std::uint32_t>(random.nextInt());
-	const SongDicer::Time time{sheet.grid(), juce::jmax(1.0, static_cast<double>(sheet.data().bpm.load())) / 60.0};
 	sheet.edit(Touched::Notes, [&](Phrase &phrase)
 	{
 		if (before)
@@ -173,8 +178,30 @@ void SongPage::roll(bool newTongue, int line, const std::function<void(SongDice 
 			phrase.dice.tongue = nearestTongue(); // the verses of a song speak the same one
 		if (newTongue)
 			SongDicer::tongue(phrase, tongue);
-		SongDicer::roll(phrase, time, verse, line);
+		SongDicer::roll(phrase, time(), verse, line);
 	});
+}
+
+SongDicer::Time SongPage::time() const { return {sheet.grid(), juce::jmax(1.0, static_cast<double>(sheet.data().bpm.load())) / 60.0}; }
+
+void SongPage::more(bool newTongue)
+{
+	if (sheet.isLocked(NOTE_LANE) || isWriting() || !SongDicer::hasRoom(sheet.drawn(), time()))
+		return;
+	auto &random = juce::Random::getSystemRandom();
+	const auto tongue = static_cast<std::uint32_t>(random.nextInt()), verse = static_cast<std::uint32_t>(random.nextInt());
+	int first = 0;
+	sheet.edit(Touched::Notes, [&](Phrase &phrase)
+	{
+		if (!newTongue && phrase.dice.tongue == nullptr)
+			phrase.dice.tongue = nearestTongue();
+		if (newTongue)
+			SongDicer::tongue(phrase, tongue);
+		first = SongDicer::more(phrase, time(), verse);
+	});
+	rebuild();
+	if (first < static_cast<int>(lines.size())) // where they are seen
+		window.setViewPosition(0, juce::jmax(0, lines[juce::jmin(lines.size() - 1, static_cast<std::size_t>(first + SongDicer::STANZA - 1))]->getBottom() - window.getHeight()));
 }
 
 void SongPage::choose(const std::function<void(SongDice &)> &change, bool thrown)

@@ -7,7 +7,7 @@
 
 namespace
 {
-	constexpr int BUTTON = 40, GAP = 8, LINK_WIDTH = 62;
+	constexpr int BUTTON = 40, GAP = 8, LINK_WIDTH = 62, KEYS = 134, WORDS = 172; // px
 	juce::String signature(int id) { return juce::String(id / 100) + "/" + juce::String(id % 100); }
 }
 
@@ -17,7 +17,11 @@ TransportBar::TransportBar(UiContext &context)
 	  play(ui::IconId::play, host ? "The host plays and stops" : "Play / stop (space bar).", IconButton::Behaviour::momentary, ui::IconId::stop),
 	  record(ui::IconId::record, "Record: while the sequencer plays, the knobs the artist moves are written as curves, on the four modules. The keys played go in the armed tracks or, when none is, in the chosen one: in its roll, or on its steps.", IconButton::Behaviour::momentary),
 	  recordMenu(context), metronome(context), place(context), keys("Keys play", {"Notes", "Scenes"}), load(context),
-	  keysLink(*context.state.getParameter(instrument::SEQ_MIDI_MODE_ID), [this](float value) { keys.choose(juce::roundToInt(value), false); })
+	  keysLink(*context.state.getParameter(instrument::SEQ_MIDI_MODE_ID), [this](float value)
+	  {
+		  keys.choose(juce::roundToInt(value), false);
+		  played.setText(keys.getChosen() == instrument::SEQ_MIDI_MODE_SCENES ? "MIDI keys launch the scenes:\nC1 is scene A1, C#1 is A2..." : "MIDI keys play the notes\nof the instruments", juce::dontSendNotification);
+	  })
 {
 	undo.setName("Undo");
 	redo.setName("Redo");
@@ -31,7 +35,8 @@ TransportBar::TransportBar(UiContext &context)
 	redo.onClick = [step] { step(true); };
 	play.onClick = [this] { togglePlay(); };
 	play.setEnabled(!host);
-	ui.spots.add(keys, MappingNames::knob(instrument::SEQ_MIDI_MODE_ID));
+	if (host)
+		ui.spots.add(keys, MappingNames::knob(instrument::SEQ_MIDI_MODE_ID));
 	if (!host)
 		MidiButtonMenu::attach(ui, play, instrument::midibutton::Play);
 	MidiButtonMenu::attach(ui, record, instrument::midibutton::Record);
@@ -102,12 +107,22 @@ TransportBar::TransportBar(UiContext &context)
 	triplets.onClick = [this] { setTiming([](auto &t) { t.triplets = !t.triplets; }); };
 
 	keys.setTooltip("What the MIDI keys play: notes, or scenes. Right-click: MIDI Learn.");
+	keys.button(instrument::SEQ_MIDI_MODE_NOTES).setTooltip("The MIDI keys play the instruments, as any keyboard does. Right-click: MIDI Learn.");
+	keys.button(instrument::SEQ_MIDI_MODE_SCENES).setTooltip("The MIDI keys launch the scenes and play no note: C1 launches scene A1, C#1 scene A2, and so on through the 64. Right-click: MIDI Learn.");
+	played.setName("What the keys play");
+	played.setFont(juce::FontOptions(ui::Typography{}.small));
+	played.setColour(juce::Label::textColourId, juce::Colour(ui::palette().mediumGrey));
+	played.setInterceptsMouseClicks(false, false);
+	played.setMinimumHorizontalScale(1.0f);
 	keys.setLit(juce::Colour(ui::palette().gold), juce::Colour(ui::palette().obsidian));
 	keys.onChoose = [this](int index) { keysLink.setValueAsCompleteGesture(static_cast<float>(index)); };
 	keys.addMouseListener(this, true);
 	keysLink.sendInitialUpdate();
-	for (auto *part : std::initializer_list<juce::Component *>{&undo, &redo, &play, &record, &recordMenu, &metronome, &place, &tempo, &meter, &triplets, &keys, &load})
+	for (auto *part : std::initializer_list<juce::Component *>{&undo, &redo, &play, &record, &recordMenu, &metronome, &place, &tempo, &meter, &triplets, &load})
 		addAndMakeVisible(part);
+	for (auto *part : std::initializer_list<juce::Component *>{&keys, &played})
+		addChildComponent(part);
+	keys.setVisible(host);
 	refresh();
 	ui.frames.add(this);
 }
@@ -196,7 +211,7 @@ void TransportBar::paint(juce::Graphics &g)
 
 int TransportBar::preferredWidth() const
 {
-	return 850 + (link ? LINK_WIDTH + GAP : 0) + LoadView::width();
+	return (host ? 850 + WORDS : 850 - KEYS) + (link ? LINK_WIDTH + GAP : 0) + LoadView::width();
 }
 
 void TransportBar::resized()
@@ -226,8 +241,12 @@ void TransportBar::resized()
 	meter.setBounds(take(96, 34));
 	area.removeFromLeft(GAP);
 	triplets.setBounds(take(34, 34));
-	area.removeFromLeft(GAP + 4);
-	keys.setBounds(take(134, 40));
 	const int width = LoadView::width();
 	load.setBounds(area.removeFromRight(width + GAP).withTrimmedRight(GAP).withSizeKeepingCentre(width, 40));
+	area.removeFromLeft(GAP + 4);
+	if (!host)
+		return;
+	keys.setBounds(take(KEYS, 40));
+	played.setVisible(area.getWidth() >= WORDS);
+	played.setBounds(take(WORDS, 40));
 }

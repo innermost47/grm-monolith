@@ -203,6 +203,54 @@ namespace
 	}
 
 	// Played by the sequencer, with real time going by.
+	// The next note is as long as the last one a hand has pulled, and never goes over the one after it.
+	void sized(const juce::String &name)
+	{
+		SongStudio s(name == "Voice roll" ? "Singer with Words" : "Man Singer");
+		enterRoll(*s.editor, 0, name);
+		press(*s.editor, "Whole height");
+		auto bare = s.phrase();
+		bare.notes.clear();
+		bare.length = 8.0;
+		s.write(bare);
+		auto *roll = s.shown<PhraseRoll>();
+		const auto at = [&](double time, int key) { return juce::Point<float>(roll->getFrame().x(time) + 1.0f, roll->getFrame().row(key).getCentreY()); };
+		const auto click = [&](double time, int key)
+		{
+			SongStudio::clickMouse(*roll, at(time, key), 1);
+			frames(*s.editor);
+		};
+		const auto lengthAt = [&](double time, int key)
+		{
+			for (const auto &n : s.phrase().notes)
+				if (std::abs(n.start - time) < 1e-6 && n.note == key)
+					return n.length;
+			return 0.0;
+		};
+		const int key = static_cast<int>(roll->getFrame().note(static_cast<float>(roll->getHeight()) * 0.5f));
+		click(0.0, key);
+		const double grid = lengthAt(0.0, key);
+		check(grid > 0.0 && grid < 0.5, name + ": the first note takes the length of the grid");
+		// Written and pulled in one gesture.
+		dragMouse(*roll, at(1.0, key), at(1.0, key).withX(roll->getFrame().x(1.0 + 1.5 - grid) + 1.0f));
+		frames(*s.editor);
+		const double pulled = lengthAt(1.0, key);
+		check(pulled >= 1.0, name + ": one is pulled longer, " + juce::String(pulled, 3));
+		click(4.0, key + 1);
+		check(std::abs(lengthAt(4.0, key + 1) - pulled) < 1e-6, name + ": the next one is as long");
+		click(3.5, key + 1);
+		check(std::abs(lengthAt(3.5, key + 1) - 0.5) < 1e-6 && std::abs(lengthAt(4.0, key + 1) - pulled) < 1e-6, name + ": before another of its pitch, it stops where that one begins");
+		click(3.0, key + 2);
+		const double beside = lengthAt(3.0, key + 2);
+		check(std::abs(beside - (s.phrase().together() ? pulled : 0.5)) < 1e-6, name + ": over another pitch, it rings where notes ring together, and stops in a line");
+		click(6.0, key);
+		check(std::abs(lengthAt(6.0, key) - std::min(pulled, 2.0)) < 1e-6, name + ": what was cut is not what is remembered");
+		click(7.5, key + 3);
+		check(std::abs(lengthAt(7.5, key + 3) - 0.5) < 1e-6, name + ": nor does it go past the end of the roll");
+		s.undo();
+		check(lengthAt(7.5, key + 3) == 0.0, name + ": undone in one step");
+	}
+
 	void heard()
 	{
 		SongStudio s;
@@ -240,6 +288,8 @@ int main()
 	typed();
 	edited();
 	fits();
+	sized("Voice roll");
+	sized("Piano roll");
 	heard();
 	std::printf("%d failures\n", failures);
 	return failures != 0;

@@ -389,15 +389,40 @@ namespace
 		s.look();
 		check(s.data.shown(0).pattern == 1 && s.inHand() == PIANO, "stopping brings the pending module and pattern into view together");
 		s.live(false);
+	}
 
-		// The keys play the scenes: each with its own patterns.
+	// A host that plays: each block is asked for once.
+	class RollingHost final : public juce::AudioPlayHead
+	{
+	public:
+		juce::Optional<PositionInfo> getPosition() const override
+		{
+			PositionInfo now;
+			now.setBpm(120.0);
+			now.setIsPlaying(true);
+			now.setPpqPosition(at);
+			at += VirtualKeyboard::BLOCK / VirtualKeyboard::RATE * 2.0;
+			return now;
+		}
+
+	private:
+		mutable double at = 0.0;
+	};
+
+	// In a host, the keys play the scenes: each with its own patterns.
+	void keyed()
+	{
+		juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
+		RollingHost host;
+		Stage s;
+		check(dress(s), "in a host, a sitar, then a piano an octave up");
 		SceneBank::paste(s.data, 1, SceneBank::copy(s.data, 0));
 		s.data.choose({1, 0, 1});
 		s.data.choose({0, 0, 0});
 		set(s.processor->getAPVTS(), SEQ_MIDI_MODE_ID, static_cast<float>(SEQ_MIDI_MODE_SCENES));
+		s.processor->setPlayHead(&host);
 		s.look();
 		s.song.settle(300);
-		s.play(true);
 		s.song.wait(0.2);
 		for (const int scene : {0, 1})
 		{
@@ -416,6 +441,7 @@ namespace
 			std::printf("    the first note of a scene started by its key: %.1f dB, loud as %.1f dB\n", octave, most);
 			check(scene == 0 ? octave > SITAR : octave < OCTAVE_UP, scene == 0 ? "a key starts a scene on its sitar" : "and another one, on its piano");
 		}
+		s.processor->setPlayHead(nullptr);
 	}
 
 	void undone()
@@ -748,7 +774,7 @@ int main(int argc, char **argv)
 	if (argc > 2 && juce::String(argv[1]) == "--part")
 		TestPart::current().read(argv[2]);
 	int place = 0;
-	for (auto *one : {&flow, &heard, &lively, &eight, &undone, &copied, &templates, &kept, &rolling, &alone})
+	for (auto *one : {&flow, &heard, &lively, &eight, &undone, &keyed, &copied, &templates, &kept, &rolling, &alone})
 	{
 		if (!TestPart::current().holds(place++))
 			continue;

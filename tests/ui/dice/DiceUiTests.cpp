@@ -38,6 +38,8 @@ namespace
 			openAside(*editor);
 			editor->setSize(1500, 940);
 			showView(*processor, *editor, MainView::Overview);
+			for (int m = 1; m < NUM_MODULES; ++m) // the track of a module that is off has nothing to draw
+				set(processor->getAPVTS(), "m" + juce::String(m + 1) + "_geom", static_cast<float>(GEOM_STRING));
 			frames(*editor);
 		}
 

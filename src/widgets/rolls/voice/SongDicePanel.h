@@ -6,14 +6,16 @@
 #include "widgets/knobs/Segments.h"
 
 // The dice of the words, under them: another tongue, another verse, how its lines rhyme, and whether they change at each turn. It shows what the
-// tongue is made of.
+// tongue is made of or, when nothing can be rolled, why and what opens it again.
 class SongDicePanel final : public juce::Component
 {
 public:
 	explicit SongDicePanel(juce::Colour ink);
-	void show(const instrument::SongDice &dice, bool locked);
+	// Every line has its padlock: the dice write under them. Those cannot go further, or the roll has its own: they are shut.
+	enum class Shut { Open, Lines, Full, Notes };
+	void show(const instrument::SongDice &dice, Shut now, bool hasRoom);
 
-	std::function<void()> onVerse, onTongue;
+	std::function<void()> onVerse, onTongue, onMore;
 	std::function<void(instrument::RhymeScheme)> onScheme;
 	std::function<void(bool)> onRenew;
 
@@ -22,9 +24,12 @@ public:
 	static constexpr int HEIGHT = 122; // px
 
 private:
-	juce::TextButton verse{"Verse"}, tongue{"Tongue"}, renew{"New each turn"};
+	juce::TextButton verse{"Verse"}, tongue{"Tongue"}, more{"More lines"}, renew{"New each turn"};
 	Segments rhymes{"Rhymes", {"AABB", "ABAB", "AABA"}};
+	void explain();
 	instrument::SongDice shown;
+	Shut shut = Shut::Open;
+	bool room = true;
 	juce::String sounds, habits;
 	juce::Rectangle<int> told;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(SongDicePanel)

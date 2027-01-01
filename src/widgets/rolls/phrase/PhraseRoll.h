@@ -116,6 +116,7 @@ private:
 	void paintAdded(juce::Graphics &g) const; // by Feel
 	void paintWaves(juce::Graphics &g, const instrument::Phrase &p) const;
 	const std::atomic<bool> &followLive;
+	instrument::NoteSize &size; // of the next note that is written
 	instrument::LiveKeeper &keeper;
 	unsigned drawnTurn = 0;
 	double liveTime = 0.0;

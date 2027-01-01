@@ -5,7 +5,7 @@
 #include "models/window/ui.hpp"
 #include "widgets/rolls/RollChoice.h"
 
-namespace { constexpr int CARD = 264, WIDEST = 400, LEAST = 150, TALLEST = 330, SHORTEST = 190, GAP = 12, PAD = 10; }
+namespace { constexpr int CARD = 264, WIDEST = 400, LEAST = 150, TALLEST = 330, SHORTEST = 190, GAP = 12, PAD = 10, LOW_PAD = 2; }
 
 RollPicker::RollPicker()
 {
@@ -47,14 +47,23 @@ int RollPicker::count() const
 
 bool RollPicker::fits(juce::Rectangle<int> area) const
 {
+	return stands(area) || (area.getHeight() >= RollCard::LOWEST + 2 * LOW_PAD && area.getWidth() - 2 * LOW_PAD + GAP >= count() * (RollCard::NARROWEST + GAP));
+}
+
+bool RollPicker::stands(juce::Rectangle<int> area) const
+{
 	return area.getHeight() >= SHORTEST + 2 * PAD && area.getWidth() - 2 * PAD + GAP >= count() * (LEAST + GAP);
 }
 
-void RollPicker::paint(juce::Graphics &g) { g.fillAll(juce::Colour(ui::palette().charcoal)); }
+void RollPicker::paint(juce::Graphics &g)
+{
+	if (!alone) // over a roll
+		g.fillAll(juce::Colour(ui::palette().charcoal));
+}
 
 void RollPicker::resized()
 {
-	auto area = getLocalBounds().reduced(PAD);
+	auto area = getLocalBounds().reduced(alone && !stands(getLocalBounds()) ? LOW_PAD : PAD);
 	area = area.withHeight(juce::jmin(area.getHeight(), TALLEST));
 	const int width = juce::jmin(alone ? WIDEST : CARD, (area.getWidth() + GAP) / juce::jmax(1, count()) - GAP);
 	for (auto &card : cards)

@@ -64,6 +64,11 @@ namespace
 		}
 		bool click(juce::Component *on) const { return on != nullptr && click(on, on->getLocalBounds().toFloat().getCentre()); }
 		bool fold(int module) const { return click(named<FoldButton>(*editor, id(module, "track_fold"))); }
+		bool inSteps(int module) const
+		{
+			frames(*editor);
+			return lane(module) != nullptr && click(named<juce::Button>(*lane(module), "Use Steps")) && lane(module)->getLoop().isShowing();
+		}
 		bool all(const char *button) const { return click(named<IconButton>(*editor, button)); }
 		bool step(int module, int index, int clicks = 1, int finger = juce::ModifierKeys::leftButtonModifier) const
 		{
@@ -168,7 +173,10 @@ int main()
 
 	// Writing in the second of two open tracks.
 	{
+		set(b.state, "m3_geom", static_cast<float>(GEOM_STRING)); // a module that is off has no steps to show
+		frames(*b.editor);
 		auto *lane = b.lane(2);
+		check(b.inSteps(2), "the card of its steps is taken");
 		const int top = lane->getY();
 		check(b.click(lane, lane->field(3).getCentre()) && b.lit(2) == Steps{3} && b.says() == "olOl" && b.lane(2) == lane && lane->getY() == top && lane->isChosen() && !b.lane(0)->isChosen(), "a step on another open track chooses it, and nothing moves");
 		check(b.click(named<IconButton>(*b.editor, "m1_mute")) && b.says() == "olOl" && b.click(named<IconButton>(*b.editor, "m1_mute")), "its mute does not");
@@ -209,6 +217,7 @@ int main()
 	// More than one bar; another pattern.
 	data.clearAll();
 	b.fold(0);
+	check(b.inSteps(0), "cleared, a track asks again how it is written");
 	const auto arrows = [&](bool back, bool ahead)
 	{
 		auto *left = named<IconButton>(*b.editor, "m1_page_previous");

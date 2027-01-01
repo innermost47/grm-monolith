@@ -8,7 +8,7 @@
 #include "core/gestures/PhraseLane.h"
 #include "style/Theme.hpp"
 #include "widgets/knobs/BoundSlider.h"
-#include "widgets/keys/TuneSlider.h"
+#include "widgets/keys/tuning/TuneSlider.h"
 
 namespace
 {

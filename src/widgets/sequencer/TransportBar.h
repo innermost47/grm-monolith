@@ -11,8 +11,8 @@
 #include "widgets/sequencer/SongPlaceView.h"
 #include "widgets/shell/UiContext.h"
 
-// Time and the past, at the top: undo, play, tempo, bar signature, and whether the keys play notes or scenes. Inside a host
-// the host's transport is the master: play and tempo only show it.
+// Time and the past, at the top: undo, play, tempo, bar signature, Inside a host the host's transport is
+// the master: play and tempo only show it, and the MIDI keys play notes or launch scenes.
 class TransportBar final : public juce::Component, private FrameClock::Listener
 {
 public:
@@ -45,7 +45,8 @@ private:
 	juce::Slider tempo;
 	juce::ComboBox meter;
 	juce::TextButton triplets{"T"};
-	Segments keys;
+	Segments keys; // inside a host only
+	juce::Label played; // what they do, in words
 	LoadView load;
 	juce::ParameterAttachment keysLink;
 	float shownTempo = 0.0f;

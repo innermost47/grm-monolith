@@ -17,6 +17,7 @@
 #include "style/Theme.hpp"
 #include "style/BrushStroke.h"
 #include "style/LiveMark.h"
+#include "style/TuningTint.h"
 #include "widgets/rolls/RollChoice.h"
 #include "widgets/sequencer/steps/StepEditor.h"
 #include "widgets/sequencer/steps/StepPads.h"
@@ -32,8 +33,7 @@ namespace
 	constexpr int DRAG_THRESHOLD = 3;
 	constexpr float REACH = 2.0f; // px around a stroke, still on it
 	constexpr int TOOLS = 88; // px, the rows under the patterns, at the most
-	constexpr unsigned OWN_PLAY = 512u, CHOSEN = 64u, OFFERS = 1024u, FLUTE = 2048u, SINGER = 4096u;
-	constexpr int OFFER = 20; // px, the rolls to choose, where the letters under the strokes will be
+	constexpr unsigned OWN_PLAY = 512u, CHOSEN = 64u, OFFERS = 1024u, FLUTE = 2048u, SINGER = 4096u, ASLEEP = 8192u;
 	constexpr int CHOICE = 42; // px, the row over the cards: who plays, its buttons, its patterns
 	constexpr int CURVE = 28;	  // px, of each curve in detail
 	constexpr float CURVES = 0.56f; // of the lane, at the most
@@ -49,7 +49,7 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	  written(context, m, [this](int, int target) { return control(target); }, shared.clipboard), loop(context, m, written),
 	  switches(context, m), patterns(context, m, shared.clipboard), tools(context, m),
 	  more(ui::IconId::settings, "Random notes, clear, transpose", IconButton::Behaviour::momentary),
-	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m), rolls(context, m)
+	  drone(context, prefixOf(m) + instrument::AUTO_TANPURA_ID, ui::moduleColour(m), ui::IconId::drone, "The tanpura plays by itself, its four strings in turn. Its play button starts it even at rest."), ribbons(context, m), asleep(context, m)
 {
 	setName(prefixOf(module) + "track");
 	setWantsKeyboardFocus(true); // for the shortcuts, which the sequencer hears
@@ -86,7 +86,9 @@ TrackLane::TrackLane(UiContext &context, int m, StepSheet &shared)
 	addAndMakeVisible(loop);
 	addChildComponent(drone);
 	addChildComponent(ribbons);
-	addChildComponent(rolls);
+	cards.onPick = [this](instrument::RollKind kind) { RollChoice::take(ui, module, kind); };
+	addChildComponent(cards);
+	addChildComponent(asleep);
 	ui.frames.add(this);
 	refreshButtons();
 }
@@ -159,28 +161,30 @@ bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.shown(mod
 
 int TrackLane::curvesHeight() const
 {
-	return curves == nullptr || playsPhrase() || watcher.playsItself() || showsCards() ? 0 : juce::jmin(StepCurveLanes::LANES * CURVE, juce::roundToInt(CURVES * static_cast<float>(getHeight())));
+	return curves == nullptr || playsPhrase() || watcher.playsItself() || isBlank() ? 0 : juce::jmin(StepCurveLanes::LANES * CURVE, juce::roundToInt(CURVES * static_cast<float>(getHeight())));
 }
 
-bool TrackLane::showsCards() const { return cards != nullptr && RollOffer::isDue(ui, module) && cards->fits(cardsArea()); }
+bool TrackLane::showsCards() const { return RollChoice::isDue(ui, module) && cards.fits(blankArea()); }
 
-juce::Rectangle<int> TrackLane::cardsArea() const { return getLocalBounds().withTrimmedTop(CHOICE); }
+bool TrackLane::isWide() const { return curves != nullptr && cards.fits(getLocalBounds().withTrimmedTop(CHOICE)); }
+
+// In the place of its steps, or under one row that says whose they are.
+juce::Rectangle<int> TrackLane::blankArea() const
+{
+	return isWide() ? getLocalBounds().withTrimmedTop(CHOICE)
+						: getLocalBounds().withTrimmedLeft(trackHead::WIDTH + trackHead::patternsWidth(getWidth())).withTrimmedRight(trackHead::LOOP).reduced(static_cast<int>(PAD), 2);
+}
 
 void TrackLane::setDetailed(bool wanted)
 {
 	if (wanted == (curves != nullptr))
 		return;
 	curves.reset();
-	cards.reset();
 	fold.setAlone(wanted);
 	if (wanted)
 	{
 		curves = std::make_unique<StepCurveLanes>(ui, [this](int, int target) { return control(target); }, module, -1, juce::Range<int>(first(), last()), colour);
 		addAndMakeVisible(*curves);
-		cards = std::make_unique<RollPicker>();
-		cards->onPick = [this](instrument::RollKind kind) { RollChoice::take(ui, module, kind); };
-		cards->offer(ui, module);
-		addChildComponent(*cards);
 	}
 	refreshButtons();
 	resized();
@@ -189,8 +193,7 @@ void TrackLane::setDetailed(bool wanted)
 
 int TrackLane::playhead() const
 {
-	const auto *mode = ui.state.getRawParameterValue(instrument::SEQ_MIDI_MODE_ID);
-	const bool rolling = data.hostPlaying.load() || data.isPlaying.load() || juce::roundToInt(mode->load()) == instrument::SEQ_MIDI_MODE_SCENES;
+	const bool rolling = data.hostPlaying.load() || data.isPlaying.load() || ui.processor.keysPlayScenes();
 	// Not on a pattern that is shown while another one plays.
 	return rolling && data.hears(data.shown(module)) ? data.stepOf(module) : -1;
 }
@@ -199,20 +202,18 @@ void TrackLane::refreshButtons()
 {
 	const auto &track = data.tracks[static_cast<size_t>(module)];
 	const bool itself = watcher.playsItself(), written = !itself && playsPhrase();
-	this->written.setVisible(written);
+	this->written.setVisible(written && !TrackOff::isDue(ui, module));
 	drone.setVisible(watcher.isTanpura());
 	ribbons.setVisible(itself);
-	if (cards != nullptr)
-		cards->offer(ui, module);
-	const bool offered = showsCards();
-	if (cards != nullptr)
-		cards->setVisible(offered);
-	loop.setVisible(!offered); // there is nothing yet to loop, to copy or to move
-	tools.setVisible(!offered);
-	rolls.setVisible(!offered && RollOffer::isDue(ui, module));
+	cards.offer(ui, module);
+	const bool offered = showsCards(), off = TrackOff::isDue(ui, module), blank = offered || off;
+	cards.setVisible(offered);
+	asleep.setVisible(off);
+	loop.setVisible(!blank); // there is nothing yet to loop, to copy or to move
+	tools.setVisible(!off && !(offered && isWide())); // the dice may choose for it
 	loop.setLoops(!itself);
 	if (curves != nullptr)
-		curves->setVisible(!itself && !written && !offered);
+		curves->setVisible(!itself && !written && !blank);
 	const bool heard = track.running.load() && data.isAudible(module);
 	fold.setHeard(heard);
 	this->written.setAlpha(heard ? 1.0f : 0.5f);
@@ -225,7 +226,7 @@ void TrackLane::frame(double)
 	const auto &track = data.tracks[static_cast<size_t>(module)];
 	const unsigned now = (track.running.load() ? 1u : 0u) | (track.requested.load() ? 2u : 0u) | (track.solo.load() ? 4u : 0u) | (track.mute.load() ? 8u : 0u) |
 		(playsPhrase() ? 16u : 0u) | (data.isAudible(module) ? 32u : 0u) |
-		(watcher.isTanpura() ? 256u : 0u) | (watcher.playsItself() ? OWN_PLAY : 0u) | (isChosen() ? CHOSEN : 0u) | (RollOffer::isDue(ui, module) ? OFFERS : 0u) |
+		(watcher.isTanpura() ? 256u : 0u) | (watcher.playsItself() ? OWN_PLAY : 0u) | (isChosen() ? CHOSEN : 0u) | (RollChoice::isDue(ui, module) ? OFFERS : 0u) | (TrackOff::isDue(ui, module) ? ASLEEP : 0u) |
 		(ui.modules.of(module).isFlute() ? FLUTE : 0u) | (ui.modules.of(module).isSinger() ? SINGER : 0u);
 	const auto pattern = data.shown(module);
 	const auto shown = data.phrases.get(pattern);
@@ -236,7 +237,7 @@ void TrackLane::frame(double)
 		drawnRevision = revision;
 		drawnKit = drums;
 		drawnPattern = pattern;
-		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY | OFFERS | FLUTE | SINGER)) != 0; // steps, a phrase, a tanpura, or nothing yet
+		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY | OFFERS | ASLEEP | FLUTE | SINGER)) != 0; // steps, a phrase, a tanpura, or nothing yet
 		drawnState = now;
 		drawnPhrase = shown;
 		drawnPosition = hand.knob();
@@ -287,7 +288,7 @@ juce::Rectangle<float> TrackLane::field(int step) const { return column(step).wi
 
 int TrackLane::stepAt(float x) const
 {
-	if (showsCards())
+	if (isBlank())
 		return -1;
 	const auto area = stepsArea();
 	if (watcher.playsItself() || x < area.getX() || x >= area.getRight())
@@ -323,6 +324,8 @@ void TrackLane::paintStep(juce::Graphics &g, int index, bool sounding, bool hear
 	const auto &p = ui::palette();
 	g.setColour(sounding ? juce::Colour(p.darkGrey) : juce::Colour(data.grid().groupOf(index) % 2 == 0 ? p.charcoalLight : p.charcoal).withAlpha(0.75f));
 	g.fillRoundedRectangle(box, 8.0f);
+	if (on)
+		TuningTint::wash(g, noteBounds(index), 6.0f, TuningShifts::at(ui.modules.shiftsOf(module), step.note.load()), 0.6f);
 	g.setColour(juce::Colour(on ? p.warmWhite : p.coolGrey));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
 	g.drawFittedText(nameOf(step), noteBounds(index).toNearestInt(), juce::Justification::centred, 1, 0.6f);
@@ -377,13 +380,13 @@ void TrackLane::paint(juce::Graphics &g)
 	{
 		const bool waiting = track.requested.load() != running;
 		const auto kind = RollChoice::of(ui, module);
-		const auto state = waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : kind != instrument::RollKind::Steps ? instrument::rollInfo(kind).name : data.phrases.moves(data.shown(module)) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
+		const auto state = isBlank() ? "" : waiting ? "Next bar" : !running ? "Stopped" : track.mute.load() ? "Muted" : kind != instrument::RollKind::Steps ? instrument::rollInfo(kind).name : data.phrases.moves(data.shown(module)) && drawnPhrase != nullptr && drawnPhrase->hasCurves() ? "Steps and curves" : "Steps";
 		g.setColour(juce::Colour(p.mediumGrey));
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
 		g.drawText(state, title, juce::Justification::centredLeft);
 	}
 
-	if (playsPhrase() || watcher.playsItself() || showsCards())
+	if (playsPhrase() || watcher.playsItself() || isBlank())
 		return;
 	const int sounding = playhead();
 	for (int i = first(); i < last(); ++i)
@@ -432,13 +435,11 @@ void TrackLane::paintSelection(juce::Graphics &g) const
 
 void TrackLane::resized()
 {
-	if (cards != nullptr) // a window that grows has room for them
-	{
-		refreshButtons();
-		cards->setBounds(cardsArea());
-		if (cards->isVisible())
-			return placeChoice();
-	}
+	refreshButtons(); // a window that grows has room for the cards
+	cards.setBounds(blankArea());
+	asleep.setBounds(blankArea());
+	if (isBlank() && isWide())
+		return placeChoice();
 	if (curves != nullptr)
 	{
 		const auto steps = stepsArea();
@@ -473,7 +474,6 @@ void TrackLane::resized()
 		row.removeFromLeft(trackHead::BETWEEN);
 	}
 	ribbons.setBounds(stepsArea().toNearestInt());
-	rolls.place(stepsArea().toNearestInt().removeFromBottom(OFFER + 2).withTrimmedBottom(2).withTrimmedLeft(static_cast<int>(PAD)));
 }
 
 void TrackLane::placeChoice()

@@ -779,7 +779,7 @@ int main()
 	// One click writes; the second one of a double click takes nothing back.
 	const auto four = now();
 	dragMouse(*roll, noteAt(12.1, low), noteAt(12.1, low));
-	const bool one = now().notes.size() == 5 && has(12.0, 12.25, low);
+	const bool one = now().notes.size() == 5 && has(12.0, 16.0, low); // as long as the last one that was pulled
 	dragMouse(*roll, noteAt(12.1, low), noteAt(12.1, low), 0, 2);
 	check(one && now().notes.size() == 5 && question(editor) == nullptr, "a click writes a note, a double click no less and no more");
 	processor->edits().move(false);

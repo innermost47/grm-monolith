@@ -10,6 +10,7 @@
 #include "core/winds/VocalConstants.hpp"
 #include "models/bodies/ExciterType.hpp"
 #include "models/window/ui.hpp"
+#include "style/TextWidth.h"
 #include "widgets/keys/PianoLayout.h"
 
 using namespace instrument;
@@ -19,7 +20,7 @@ namespace
 	constexpr const char *BODY_ID = "geom", *EXCITER_ID = "exciter", *KEYBOARD_ID = "keyboard";
 	constexpr const char *PLACES[MouthKey::PLACES] = {"lips", "teeth", "ridge", "behind", "palate", "soft", "throat"};
 	constexpr const char *WAYS[MouthKey::WAYS] = {"voice", "nose", "narrow", "sides", "roll", "breath", "draw"};
-	constexpr float STRIPE = 4.0f, NAME = 11.0f, SIGN = 14.0f, FOOT = 6.0f;
+	constexpr float STRIPE = 4.0f, NAME = 11.0f, SIGN = 14.0f, LEAST = 7.0f; // px: under the last, nobody reads it
 }
 
 MouthMarks::MouthMarks(UiContext &context) : ui(context), watch(context.state)
@@ -81,28 +82,43 @@ bool MouthMarks::moved()
 	return true;
 }
 
-void MouthMarks::paint(juce::Graphics &g, int key, juce::Rectangle<float> area) const
+juce::String MouthMarks::nameOf(int key) const
+{
+	if (moduleOf(key) == NOBODY)
+		return {};
+	const auto [role, which] = MouthTable::keyOf(key);
+	return role == MouthKey::Role::Vowel ? juce::String::fromUTF8(SpokenSounds::at(MouthTable::all().vowel(which, false)).symbol) : juce::String(role == MouthKey::Role::Place ? PLACES[which] : WAYS[which]);
+}
+
+void MouthMarks::paint(juce::Graphics &g, int key, juce::Rectangle<float> area, const KeyMarks &marks) const
 {
 	const int module = moduleOf(key);
 	if (module == NOBODY)
 		return;
 	const auto &p = ui::palette();
-	const auto [role, which] = MouthTable::keyOf(key);
-	const bool black = PianoLayout::isBlack(key), vowel = role == MouthKey::Role::Vowel;
+	const bool black = PianoLayout::isBlack(key), vowel = MouthTable::keyOf(key).role == MouthKey::Role::Vowel;
 	const auto ink = ui::moduleColour(module);
 	g.setColour(sounds(key) ? juce::Colour(p.obsidian).withAlpha(0.4f) : vowel ? ink : black ? ink.withAlpha(0.7f) : juce::Colour(p.gold));
 	g.fillRect(area.withHeight(STRIPE));
 	g.setColour(juce::Colour(black && !sounds(key) ? p.warmWhite : p.obsidian));
+	const auto room = marks.rest.withTop(area.getY() + STRIPE + 1.0f);
+	const auto text = nameOf(key);
 	if (vowel)
 	{
-		g.setFont(juce::FontOptions(SIGN, juce::Font::bold));
-		g.drawText(juce::String::fromUTF8(SpokenSounds::at(MouthTable::all().vowel(which, false)).symbol), area.withTrimmedBottom(FOOT + (black ? 0.0f : SIGN)).removeFromBottom(SIGN + 2.0f), juce::Justification::centred, false);
+		const auto sign = marks.sign(SIGN + 2.0f);
+		const float size = juce::jmin(SIGN, room.getHeight() - 2.0f);
+		if (size < LEAST)
+			return;
+		g.setFont(juce::FontOptions(size, juce::Font::bold));
+		g.drawText(text, sign.getIntersection(room), juce::Justification::centred, false);
 		return;
 	}
-	// A key is narrow: its name goes up along it.
-	const auto text = area.withTrimmedTop(STRIPE + 2.0f).withTrimmedBottom(black || key % OCTAVE_SEMITONES != 0 ? FOOT : FOOT + SIGN); // a C has its own name too
+	// A key is narrow: its name goes up along it, smaller where the key is short. Too short to be read, the tooltip still says it.
+	const float size = juce::jmin(NAME, NAME * room.getHeight() / juce::jmax(1.0f, ui::textWidth(juce::FontOptions(NAME), text) + 1.0f));
+	if (size < LEAST)
+		return;
 	const juce::Graphics::ScopedSaveState saved(g);
-	g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi, text.getX(), text.getBottom()));
-	g.setFont(juce::FontOptions(NAME));
-	g.drawText(role == MouthKey::Role::Place ? PLACES[which] : WAYS[which], juce::Rectangle<float>(text.getX(), text.getBottom(), text.getHeight(), text.getWidth()), juce::Justification::centredLeft, false);
+	g.addTransform(juce::AffineTransform::rotation(-juce::MathConstants<float>::halfPi, room.getX(), room.getBottom()));
+	g.setFont(juce::FontOptions(size));
+	g.drawText(text, juce::Rectangle<float>(room.getX(), room.getBottom(), room.getHeight(), room.getWidth()), juce::Justification::centredLeft, false);
 }

@@ -89,7 +89,7 @@ protected:
 	virtual juce::String unnamed() const { return "Edited"; }		   // what is there has no name
 	virtual bool changed() { return false; }						   // for what no parameter tells
 	const Source &getSource() const { return source; }
-	const Item *known() const // the one that is there now
+	virtual const Item *known() const // the one that is there now
 	{
 		const auto now = source.now();
 		for (const auto *list : {&source.factory, &mine})

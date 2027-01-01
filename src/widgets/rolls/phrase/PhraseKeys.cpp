@@ -4,6 +4,8 @@
 #include "PluginProcessor.h"
 #include "core/tuning/Tuning.h"
 #include "models/window/ui.hpp"
+#include "style/TuningTint.h"
+#include "widgets/keys/tuning/TuningShifts.h"
 #include "widgets/keys/PianoLayout.h"
 #include "widgets/keys/Wheel.h"
 #include <cmath>
@@ -39,6 +41,14 @@ juce::Rectangle<float> PhraseKeys::keyOf(int note) const
 		return row.withWidth(row.getWidth() * BLACK_LENGTH);
 	const auto rows = PianoLayout::whiteRows(note);
 	return row.withTop(row.getBottom() - rows.getEnd() * row.getHeight()).withBottom(row.getBottom() - rows.getStart() * row.getHeight());
+}
+
+juce::String PhraseKeys::getTooltip()
+{
+	const auto at = getMouseXYRelative().toFloat();
+	const int note = keyAt(at);
+	const auto shift = roll.getFrame().folds() ? juce::String() : TuningShifts::said(TuningShifts::at(sheet.getVoice().tuned, note));
+	return (shift.isEmpty() ? juce::String() : juce::String(instrument::Tuning::noteName(note)) + ", " + shift + " in its scale. ") + juce::SettableTooltipClient::getTooltip();
 }
 
 int PhraseKeys::keyAt(juce::Point<float> position) const
@@ -172,6 +182,8 @@ void PhraseKeys::paintKey(juce::Graphics &g, int note) const
 		key = key.reduced(0.0f, 0.5f * SEAM);
 	g.setColour(colour);
 	rounded(key);
+	if (!roll.getFrame().folds()) // on the fingers of a flute, a row is no note
+		TuningTint::wash(g, key, corner, TuningShifts::at(sheet.getVoice().tuned, note));
 	if (!named[static_cast<std::size_t>(note)])
 		return;
 	g.setFont(juce::FontOptions(juce::jlimit(NAME, LARGEST_NAME, key.getHeight() * 0.7f), juce::Font::bold));

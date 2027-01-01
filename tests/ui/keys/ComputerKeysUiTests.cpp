@@ -10,6 +10,7 @@
 #include "widgets/keys/ComputerKeysPill.h"
 #include "widgets/keys/ControllerMenu.h"
 #include "widgets/keys/KeyboardDock.h"
+#include "widgets/keys/PianoKeys.h"
 
 using namespace grmtest;
 using namespace grmtest::editor;
@@ -188,6 +189,66 @@ namespace
 		check(true, "the window closes on a key that is held");
 	}
 
+	// What is written on a key: its name, its letter, the tab of a drone, what it is to a mouth. None is over another, however small.
+	void onTheKeys(const juce::File &folder)
+	{
+		juce::PropertySet settings;
+		Application app(folder, settings);
+		auto &processor = *app.processor;
+		auto &letters = app.processor->standalone()->computer;
+		GrmMonolithPluginEditor editor(processor);
+		openAside(editor);
+		loadInstrument(processor, "Speaking Voice");
+		frames(editor);
+		if (auto *home = named<HomePanel>(editor, "Home"))
+			home->onClose();
+		frames(editor); // which shows the project anew, or the visit to whoever comes first
+		showView(processor, editor, MainView::Overview);
+		if (!processor.viewState().keyboard.load())
+			press(editor, "Keyboard");
+		frames(editor);
+		letters.setLayout(KeyLayout::Azerty);
+		letters.turn(true);
+		bool apart = true, full = false;
+		for (const auto &[wide, high] : {std::pair{1900, 1060}, {1100, 700}, {1400, 760}, {700, 480}})
+		{
+			editor.setSize(wide, high);
+			for (int i = 0; i < 12; ++i)
+				letters.shift(-1);
+			for (int octave = 0; octave < 9; ++octave, letters.shift(1))
+			{
+				frames(editor);
+				auto *keys = findVisible<PianoKeys>(editor, [](const auto &) { return true; });
+				if (keys == nullptr)
+				{
+					std::printf("    no keys in %d x %d\n", wide, high);
+					apart = false;
+					break;
+				}
+				for (int note = PianoLayout::FIRST; note <= PianoLayout::LAST; ++note)
+				{
+					const auto marks = keys->marksOf(note);
+					const auto sign = marks.sign(16.0f);
+					const std::vector<juce::Rectangle<float>> all{marks.name, marks.letter, marks.tab, sign};
+					for (std::size_t a = 0; a < all.size(); ++a)
+						for (std::size_t b = a + 1; b < all.size(); ++b)
+							if (!all[a].isEmpty() && !all[b].isEmpty() && all[a].reduced(0.01f).intersects(all[b].reduced(0.01f)))
+							{
+								if (apart)
+									std::printf("    key %d of %s, %d over %d\n", note, keys->keyBounds(note).toString().toRawUTF8(), static_cast<int>(a), static_cast<int>(b));
+								apart = false;
+							}
+					full |= !marks.name.isEmpty() && !marks.letter.isEmpty() && note == 48;
+				}
+				if (letters.lowest() == 48)
+					preview(editor, "keys-letters-" + juce::String(wide) + ".png");
+			}
+		}
+		check(full, "a C has both its name and a letter");
+		check(apart, "the letters, the names and the signs of the mouth are never one over the other, in any window");
+		letters.turn(false);
+	}
+
 	void inAHost(const juce::File &folder)
 	{
 		juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_VST3);
@@ -206,6 +267,7 @@ int main()
 	const auto folder = juce::File::createTempFile("grm-computer-keys");
 	alone();
 	inTheWindow(folder);
+	onTheKeys(folder);
 	inAHost(folder);
 	folder.deleteRecursively();
 	std::printf("%d failures\n", failures);

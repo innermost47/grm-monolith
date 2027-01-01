@@ -3,10 +3,10 @@
 #pragma once
 #include "widgets/shell/FoldButton.h"
 #include "widgets/rolls/LaneDrone.h"
-#include "widgets/rolls/RollOffer.h"
 #include "widgets/sequencer/LoopDial.h"
 #include "widgets/sequencer/PatternKeys.h"
 #include "widgets/sequencer/tracks/TrackGlance.h"
+#include "widgets/sequencer/tracks/TrackOff.h"
 #include "widgets/sequencer/tracks/TrackSwitches.h"
 
 // A track of the sequencer that is folded, on one line: who plays, its switches, its patterns, the whole sequence of the one it plays, where steps can
@@ -36,9 +36,9 @@ private:
 	PatternKeys patterns;
 	TrackGlance glance;
 	LoopDial dial;	   // where it is in its loop, under that of the open track
-	RollOffer rolls;   // until it has one, before its sequence
+	TrackOff asleep;   // while its module is
 	LaneDrone ribbons; // the strings of a tanpura that plays by itself
 	int shown = -1;	   // the version of the names
-	bool itself = false, chosen = false, offers = false;
+	bool itself = false, chosen = false, off = false;
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackLine)
 };

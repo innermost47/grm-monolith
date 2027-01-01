@@ -885,7 +885,7 @@ namespace
 		check(near(processor->diceHand().intensity(DAYAN), told) && processor->diceHand().intensity(0) == IntensityLaw::USUAL, "and so does the die of that track, the others as usual");
 		const auto *band = findVisible<FeelOrnament>(editor, [&](auto &one) { return one.getName() == id(DAYAN, "ornament"); });
 		check(band && std::abs(band->energy() - static_cast<float>(told)) < 0.06f && std::abs(band->stored() - flower->petalOfModule(DAYAN).look().stored) < 0.05f && band->turned() != 0.0, "the one in the circle of its track says the same, and turns with its loop");
-		auto *ribbons = named<juce::Component>(editor, id(DRONE, "drone")), *glance = named<juce::Component>(editor, id(0, "glance"));
+		auto *ribbons = named<juce::Component>(editor, id(DRONE, "drone")), *glance = named<juce::Component>(editor, id(DAYAN, "glance"));
 		check(ribbons && glance && editor.getLocalArea(ribbons, ribbons->getLocalBounds()).getHorizontalRange() == editor.getLocalArea(glance, glance->getLocalBounds()).getHorizontalRange(), "the strings of the tanpura run right under the steps of the others");
 
 		// The artist plays the sitar behind the beat: the tabla goes there with them, and stays there when they stop. A hand sets how far.

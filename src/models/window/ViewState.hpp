@@ -31,6 +31,18 @@ namespace instrument
 
 	// What the window shows, kept with the session: closing the window, the host's project or the Standalone finds it again.
 	// Written by the interface, read by whichever thread saves the session.
+	// The length the next note is written with: that of the last one a hand gave its length to, until another grid is chosen.
+	struct NoteSize
+	{
+		std::atomic<double> length{0.0}, grid{0.0}; // quarters; 0: none yet
+		void keep(double quarters, double snap)
+		{
+			length.store(quarters);
+			grid.store(snap);
+		}
+		double next(double snap, double usual) const { return length.load() > 0.0 && grid.load() == snap ? length.load() : usual; }
+	};
+
 	struct ViewState
 	{
 		std::atomic<int> view{static_cast<int>(MainView::Overview)};
@@ -39,6 +51,7 @@ namespace instrument
 		std::atomic<int> stepsHeight{0}, linesHeight{0}, phraseHeight{0}, detailHeight{0}, keyboardHeight{0}, mixerHeight{0};
 		std::atomic<bool> pagesFollow{true};			  // the pages of steps and the phrases of the lanes, the playhead
 		std::atomic<bool> curvesHidden{false};			  // those of a phrase, under its notes
+		std::atomic<bool> tuneAll{false};				  // the tuning column acts on every module
 		std::atomic<bool> oneTrack{false};				  // the sequencer shows one of its tracks, whole, instead of them all
 		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
 		std::atomic<bool> mouthShown{true};				  // beside the notes of a voice roll, with the sounds of a syllable
@@ -75,6 +88,8 @@ namespace instrument
 		enum class AirBoard { Usual, Open, Folded, Count }; // usual: open over a flute roll that has room, a line otherwise
 		std::array<std::atomic<int>, NUM_MODULES> airBoards{}; // over the notes of whoever blows
 		std::array<std::array<std::atomic<int>, PHRASE_LANES>, NUM_MODULES> curveHeights{}; // px of those that are open, 0 for the usual one
+		enum class SungKeys { Never, Notes, Mouth, Words, Count }; // of a voice (core/modules/SungKeys)
+		std::array<std::atomic<int>, NUM_MODULES> sungKeys{}, givenKeys{}; // as the artist chose them last, and as the sound came with them
 		std::array<std::atomic<int>, place::PLAYED> cards{}; // of the Overview, open or folded (OpenCards)
 		std::atomic<int> openTracks{0}; // of the sequencer (OpenTracks)
 		std::array<std::atomic<int>, NUM_MODULES> laneCurveHeights{}; // embedded automation, px per track, zero for automatic
@@ -82,6 +97,8 @@ namespace instrument
 		std::map<PatternId, PhraseView> rollViews, laneViews; // full editor and embedded sequencer have independent zoom
 		RoomFraming room;
 		Look look;
+
+		NoteSize noteSize; // of every roll
 
 		std::atomic<int> inputStrip{-1}, beside{-1}; // UI only, outside the keyboard and sequencer selection
 		std::atomic<int> masterBeside{-1};			  // the module that was shown when the master was chosen, -1 when it is not

@@ -8,11 +8,12 @@
 #include "core/modules/ParameterRegistry.h"
 #include "core/tuning/Tuning.h"
 #include "models/window/ui.hpp"
+#include "style/TuningTint.h"
 
 namespace
 {
 	constexpr float CORNER = 3.0f, SILENT = 0.45f; // of the brightness of a key that plays nothing
-	constexpr float TAB = 5.0f, TAB_LOW = 6.0f, TAB_ASIDE = 0.2f, NAME_ROOM = 14.0f, LETTER = 13.0f; // px, and of the width: the tab of a drone
+	constexpr float LETTER = 13.0f; // px
 	constexpr const char *KEYBOARD_ID = "keyboard", *BODY_ID = "geom";
 }
 
@@ -35,6 +36,8 @@ PianoKeys::~PianoKeys()
 void PianoKeys::listen()
 {
 	answered.fill(false);
+	tuner.fill(-1);
+	chosen = ui.view.module.load();
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		const juce::String prefix(instrument::ParameterRegistry::modulePrefix(m));
@@ -44,7 +47,13 @@ void PianoKeys::listen()
 		if (read(instrument::drones::ON_ID) >= 0.5f) // its keys are marked on their own
 			continue;
 		const auto [low, high] = std::minmax(juce::roundToInt(read(instrument::keyrange::LOW_ID)), juce::roundToInt(read(instrument::keyrange::HIGH_ID)));
-		std::fill(answered.begin() + low, answered.begin() + high + 1, true);
+		for (int key = low; key <= high; ++key)
+		{
+			const auto k = static_cast<std::size_t>(key);
+			answered[k] = true;
+			if (tuner[k] < 0 || m == chosen)
+				tuner[k] = m;
+		}
 	}
 	for (int key = 0; key < static_cast<int>(answered.size()); ++key)
 		answered[static_cast<std::size_t>(key)] |= drones.moduleOfKey(key) != DroneMarks::NOBODY;
@@ -55,10 +64,16 @@ void PianoKeys::frame(double)
 	if (!isShowing())
 		return;
 	const bool starts = drones.moved();
-	bool changed = heard.moved() || starts;
+	bool changed = heard.moved() | starts | (chosen != ui.view.module.load());
 	if (changed)
 		listen();
 	changed |= mouths.moved();
+	for (int m = 0; m < instrument::NUM_MODULES; ++m)
+		if (const auto &now = ui.modules.shiftsOf(m); shifts[static_cast<std::size_t>(m)] != now)
+		{
+			shifts[static_cast<std::size_t>(m)] = now;
+			changed = true;
+		}
 	changed |= lettersMoved();
 	std::array<int, 128> now;
 	now.fill(-1);
@@ -81,19 +96,40 @@ bool PianoKeys::lettersMoved()
 	return (std::exchange(lettersFree, free) != free) || other;
 }
 
-// The letter of the computer that plays it, faint while a view keeps the letters for itself.
-void PianoKeys::paintLetter(juce::Graphics &g, int note, juce::Rectangle<float> key) const
+juce::juce_wchar PianoKeys::letterOf(int note) const
 {
 	const auto *alone = ui.processor.standalone();
-	const auto letter = alone != nullptr ? alone->computer.letterOf(note) : 0;
-	if (letter == 0)
-		return;
+	return alone != nullptr ? alone->computer.letterOf(note) : 0;
+}
+
+KeyMarks PianoKeys::marksOf(int note) const
+{
 	const bool black = PianoLayout::isBlack(note);
+	return {keyBounds(note), {black, !black && note % instrument::OCTAVE_SEMITONES == 0, letterOf(note) != 0, drones.moduleOfKey(note) != DroneMarks::NOBODY}};
+}
+
+// The letter of the computer that plays it, faint while a view keeps the letters for itself.
+void PianoKeys::paintLetter(juce::Graphics &g, int note, juce::Rectangle<float> place) const
+{
 	const auto &p = ui::palette();
-	g.setColour((black ? juce::Colour(p.gold) : juce::Colour(p.obsidian)).withAlpha(lettersFree ? 1.0f : 0.3f));
+	g.setColour((PianoLayout::isBlack(note) ? juce::Colour(p.gold) : juce::Colour(p.obsidian)).withAlpha(lettersFree ? 1.0f : 0.3f));
 	g.setFont(juce::FontOptions(LETTER, juce::Font::bold));
-	const float low = black ? 3.0f : note % instrument::OCTAVE_SEMITONES == 0 ? NAME_ROOM + 5.0f : 5.0f;
-	g.drawText(juce::String::charToString(letter).toUpperCase(), key.withTrimmedBottom(low).removeFromBottom(LETTER + 1.0f), juce::Justification::centred, false);
+	g.drawFittedText(juce::String::charToString(letterOf(note)).toUpperCase(), place.toNearestInt(), juce::Justification::centred, 1, 0.5f);
+}
+
+float PianoKeys::shiftOf(int note) const
+{
+	const int droner = drones.moduleOfKey(note), module = droner != DroneMarks::NOBODY ? droner : tuner[static_cast<std::size_t>(note)];
+	return module < 0 || mouths.moduleOf(note) != MouthMarks::NOBODY ? 0.0f : TuningShifts::at(shifts[static_cast<std::size_t>(module)], note);
+}
+
+juce::String PianoKeys::getTooltip()
+{
+	const int note = keyAt(getMouseXYRelative().toFloat());
+	if (const auto mouth = note < 0 ? juce::String() : mouths.nameOf(note); mouth.isNotEmpty())
+		return juce::String(instrument::Tuning::noteName(note)) + ", of the mouth: " + mouth;
+	const auto shift = note < 0 ? juce::String() : TuningShifts::said(shiftOf(note));
+	return shift.isEmpty() ? juce::String() : juce::String(instrument::Tuning::noteName(note)) + ", " + shift + " from equal temperament";
 }
 
 int PianoKeys::keyAt(juce::Point<float> position) const
@@ -115,29 +151,32 @@ void PianoKeys::paint(juce::Graphics &g)
 			if (PianoLayout::isBlack(note) != black)
 				continue;
 			const auto key = keyBounds(note);
+			const auto marks = marksOf(note);
 			const int module = lit[static_cast<std::size_t>(note)];
 			const auto still = black ? dark : light.withMultipliedBrightness(answered[static_cast<std::size_t>(note)] ? 1.0f : SILENT);
 			const int droner = drones.moduleOfKey(note);
 			g.setColour(module >= 0 ? ui::moduleColour(module) : drones.sounds(note) ? ui::moduleColour(droner) : mouths.sounds(note) ? ui::moduleColour(mouths.moduleOf(note)) : note == hand.note() ? juce::Colour(p.gold) : still);
 			g.fillRoundedRectangle(key, CORNER);
+			TuningTint::wash(g, key, CORNER, shiftOf(note));
 			if (droner != DroneMarks::NOBODY)
 			{
 				g.setColour(drones.sounds(note) ? light : ui::moduleColour(droner));
-				g.fillRoundedRectangle(key.reduced(TAB_ASIDE * key.getWidth(), 0.0f).withTrimmedBottom(black ? TAB_LOW : TAB_LOW + NAME_ROOM).removeFromBottom(TAB), 0.5f * TAB);
+				g.fillRoundedRectangle(marks.tab, 0.5f * marks.tab.getHeight());
 			}
 			if (black)
 			{
 				g.setColour(juce::Colour(p.darkGrey));
 				g.drawRoundedRectangle(key.reduced(0.5f), CORNER, 1.0f);
 			}
-			else if (note % instrument::OCTAVE_SEMITONES == 0)
+			else if (!marks.name.isEmpty())
 			{
 				g.setColour(dark.withAlpha(0.8f));
 				g.setFont(juce::FontOptions(12.0f));
-				g.drawFittedText(juce::String(instrument::Tuning::noteName(note)), key.withTop(key.getBottom() - 17.0f).toNearestInt(), juce::Justification::centred, 1, 0.6f);
+				g.drawFittedText(juce::String(instrument::Tuning::noteName(note)), marks.name.toNearestInt(), juce::Justification::centred, 1, 0.6f);
 			}
-			mouths.paint(g, note, key);
-			paintLetter(g, note, key);
+			mouths.paint(g, note, key, marks);
+			if (!marks.letter.isEmpty())
+				paintLetter(g, note, marks.letter);
 		}
 }
 

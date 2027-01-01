@@ -13,6 +13,8 @@ namespace instrument
 
 		bool asksForDetails() const; // before a note, a step or a point is deleted
 		void askForDetails(bool ask);
+		bool showsTips() const; // the words that come beside what the mouse is on
+		void showTips(bool show);
 		bool hasVisited() const; // been shown round, once
 		void setVisited();
 		juce::String firstMapping() const; // the one new projects start with, empty for none (MappingLibrary)

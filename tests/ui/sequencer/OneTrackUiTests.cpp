@@ -4,7 +4,6 @@
 #include "support/stage/EditorHarness.hpp"
 #include "core/projects/ViewMemory.h"
 #include "widgets/modules/ModuleTabs.h"
-#include "widgets/rolls/RollOffer.h"
 #include "widgets/rolls/RollPicker.h"
 #include "widgets/rolls/phrase/PhraseEditor.h"
 #include "widgets/sequencer/PatternKeys.h"
@@ -83,7 +82,7 @@ int main()
 	const auto *last = named<juce::Button>(*cards(), "Use Paint roll");
 	check(cards()->getWidth() - cards()->getLocalArea(last, last->getLocalBounds()).getRight() < 40, "the cards have the whole width");
 	check(offers("Steps") && offers("Piano roll") && offers("Drone roll") && offers("Paint roll") && !offers("Flute roll") && !offers("Voice roll") && !offers("Strings roll"), "a track that has no roll yet shows the cards of those it can take");
-	check(named<RollOffer>(*d.editor, "m2_rolls") == nullptr && !d.lane(1)->getCurves()->isShowing(), "without their names twice, nor curves of steps that are not there");
+	check(!d.lane(1)->getCurves()->isShowing(), "with no curves of steps that are not there");
 	bool readable = true;
 	for (const auto &[wide, high, docked] : {std::tuple{900, 560, false}, {1000, 1300, false}, {600, 320, true}, {1900, 800, true}})
 	{
@@ -92,11 +91,14 @@ int main()
 		d.view.stepsHeight.store(docked ? 1 : 0);
 		d.editor->setSize(wide, high);
 		frames(*d.editor, 2);
-		const bool names = named<RollOffer>(*d.editor, "m2_rolls") != nullptr;
-		readable &= (cards() != nullptr) != names && (cards() == nullptr || (offers("Steps") && offers("Paint roll")));
+		const bool there = cards() != nullptr && offers("Steps") && offers("Paint roll");
+		if (!there)
+			std::printf("    none in %d x %d, the lane is %d high\n", wide, high, d.lane(1)->getHeight());
+		readable &= there;
+		preview(*d.editor, "cards-" + juce::String(wide) + "x" + juce::String(high) + ".png");
 	}
 	check(!d.lane(1)->getLoop().isShowing(), "with no dial for the length of nothing");
-	check(readable, "in any window, either the cards or their names");
+	check(readable, "in any window, the cards");
 	d.view.mixer.store(false);
 	d.view.keyboard.store(false);
 	d.view.stepsHeight.store(0);

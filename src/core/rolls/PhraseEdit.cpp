@@ -43,6 +43,15 @@ namespace instrument
 		return true;
 	}
 
+	double PhraseEdit::roomFor(const Phrase &phrase, const PhraseNote &note)
+	{
+		double end = std::min(note.end(), phrase.length);
+		for (const auto &other : phrase.notes)
+			if (other.start > note.start && other.start < end && (!phrase.together() || unison(note, other)))
+				end = other.start;
+		return end - note.start;
+	}
+
 	void PhraseEdit::protectNotes(const Phrase &before, Phrase &after)
 	{
 		const auto &source = before.notes;

@@ -10,7 +10,6 @@
 #include "widgets/rolls/LaneDrone.h"
 #include "widgets/sequencer/tracks/LaneLoop.h"
 #include "widgets/rolls/LanePhrase.h"
-#include "widgets/rolls/RollOffer.h"
 #include "widgets/rolls/RollPicker.h"
 #include "widgets/modules/ModuleControlWatcher.h"
 #include "widgets/knobs/ParamIcon.h"
@@ -19,6 +18,7 @@
 #include "widgets/sequencer/steps/StepCurveLanes.h"
 #include "widgets/sequencer/steps/StepPen.h"
 #include "widgets/sequencer/steps/StepSheet.h"
+#include "widgets/sequencer/tracks/TrackOff.h"
 #include "widgets/sequencer/tracks/TrackSwitches.h"
 #include "widgets/shell/UiContext.h"
 #include "widgets/keys/Wheel.h"
@@ -68,8 +68,10 @@ private:
 	int playhead() const; // the step that sounds, -1 for none
 	int curvesHeight() const;
 	bool showsCards() const;
-	juce::Rectangle<int> cardsArea() const;
-	void placeChoice(); // one row over the cards
+	bool isBlank() const { return showsCards() || TrackOff::isDue(ui, module); } // no steps to see, nor to touch
+	juce::Rectangle<int> blankArea() const;
+	bool isWide() const; // alone in the sequencer, what has the place of the steps has all its width
+	void placeChoice(); // one row over it
 	int laneHeight() const { return getHeight() - curvesHeight(); }
 	juce::Rectangle<float> stepsArea() const;
 	juce::Rectangle<float> column(int step) const;
@@ -112,8 +114,8 @@ private:
 	IconButton more;
 	ParamIcon drone; // of a tanpura: whether it plays by itself
 	LaneDrone ribbons;
-	RollOffer rolls; // until it has one
-	std::unique_ptr<RollPicker> cards; // the same, in detail, where there is room
+	RollPicker cards; // of the rolls it can take, until it has one
+	TrackOff asleep; // while its module is
 	juce::Rectangle<int> title; // after what the module is called, what its track is doing where there is room
 	bool tellsState = false;
 	int held = -1; // the step under the button of the mouse

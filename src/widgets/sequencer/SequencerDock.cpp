@@ -97,7 +97,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	{
 		if (!phraseEditor.isOpen())
 			rollReturns = false;
-		if (!phraseEditor.isOpen() && !following && RollChoice::of(ui, phraseEditor.openedTrack()) != instrument::RollKind::Steps)
+		if (!phraseEditor.isOpen() && !following && hasRoll(phraseEditor.openedTrack()))
 			ui.view.oneTrack.store(false); // it would come back at once
 		if (onHeightChange)
 			onHeightChange();
@@ -114,6 +114,9 @@ SequencerDock::SequencerDock(UiContext &context)
 SequencerDock::~SequencerDock() { ui.frames.remove(this); }
 
 int SequencerDock::wantedTrack() const { return ui.view.oneTrack.load() ? ui.view.track.load() : -1; }
+
+// One whose module is off shows that, until something is written there.
+bool SequencerDock::hasRoll(int track) const { return RollChoice::of(ui, track) != instrument::RollKind::Steps && !TrackOff::isDue(ui, track); }
 
 void SequencerDock::showOne(bool one)
 {
@@ -169,7 +172,7 @@ void SequencerDock::followTrack()
 	if (phraseEditor.isOpen() ? phraseEditor.openedTrack() == now : !rollReturns && !ui.view.oneTrack.load())
 		return;
 	const juce::ScopedValueSetter<bool> follows(following, true);
-	if (RollChoice::of(ui, now) != instrument::RollKind::Steps)
+	if (hasRoll(now))
 	{
 		rollReturns = false;
 		phraseEditor.open(now);

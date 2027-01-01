@@ -13,7 +13,8 @@ public:
 	RollPicker();
 	void open(const UiContext &ui, int track);
 	void offer(const UiContext &ui, int track); // nothing is chosen yet: those it can take, and no other
-	bool fits(juce::Rectangle<int> area) const; // whether they can be read there
+	bool fits(juce::Rectangle<int> area) const; // whether they can be read there, each picture beside its words if it is low
+	bool stands(juce::Rectangle<int> area) const; // with each picture over its words
 	std::function<void(instrument::RollKind)> onPick;
 
 	void paint(juce::Graphics &g) override;

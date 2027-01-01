@@ -27,6 +27,8 @@ namespace instrument
 		static void paste(Phrase &phrase, const PhraseClip &clip, double at);
 		// After tuning and sorting. Existing notes win over a new stroke.
 		static bool unison(const PhraseNote &a, const PhraseNote &b);
+		// As much of that length as there is before the next note: of its own pitch where notes ring together, of any in a line that plays one.
+		static double roomFor(const Phrase &phrase, const PhraseNote &note);
 		static void protectNotes(const Phrase &before, Phrase &after);
 		// A clip of one curve, turned towards another lane of the same kind.
 		static PhraseClip onLane(PhraseClip clip, int lane);

@@ -9,11 +9,12 @@
 class HomeDisplay final : public HomeRows
 {
 public:
-	HomeDisplay(const WindowSize &window, instrument::Preferences &preferences, std::function<void()> showLook);
+	HomeDisplay(const WindowSize &window, instrument::Preferences &preferences, bool &tips, std::function<void()> showLook);
 
 private:
 	void refresh();
 	const WindowSize window;
 	instrument::Preferences &kept;
+	bool &tips; // of this window
 	const std::function<void()> look;
 };
