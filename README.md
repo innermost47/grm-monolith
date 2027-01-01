@@ -473,7 +473,7 @@ For a descending sitar bend, press MIDI 60, 64 and 67 together, then release 67 
 
 The application stores each custom sound or template as a `.grmpreset` file under `GRMi Monolith/Presets` in the user application data folder. Single-module sounds live in `Presets/Modules`. Each file carries its category. On first launch, GRMi Monolith copies settings and presets from the former `GRM Monolith` folder, leaving the originals intact. Plug-in identifiers stay the same so older sessions can find the instrument. Templates leave the MIDI mode unchanged. The session remembers the selected template and the edited sound.
 
-- **Standalone** uses an asterisk beside the project name to indicate unsaved edits. **Ctrl+S** saves the project and asks for a location on the first save. Save explicitly before closing, especially after editing steps. The close dialog offers **Save**, **Don’t save** and **Cancel** when the application detects changes.
+- **Standalone** uses an asterisk beside the project name to indicate unsaved edits. **Ctrl+S** saves the project and asks for a location on the first save. Choosing **Steps** on a blank track and writing the first note are separate edits. Undoing just the note leaves the choice of **Steps** unsaved. The close dialog offers **Save**, **Don’t save** and **Cancel** when the application detects changes.
 - **Recovery.** The Standalone keeps a session snapshot on save and periodically while editing. After an interruption, check **Home** for **Resume unsaved session**. Changes made after the last snapshot may be missing.
 - **In a DAW**, Ctrl+S stays with the host and there is no asterisk: saving its session preserves everything.
 

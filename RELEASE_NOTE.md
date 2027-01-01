@@ -96,8 +96,5 @@ and articulation can change the sound of existing parts.
   changing body type, vocal folds or singer size. Make these changes
   during a rest when recording.
 - A held didgeridoo can fail to respond to changes in touch.
-- Checks of the unsaved-project indicator and close dialog are still
-  failing after step edits. Save explicitly before closing and verify
-  important edits after reopening.
 
 [Read the illustrated guide](https://github.com/innermost47/grm-monolith/blob/v0.7.0/README.md)

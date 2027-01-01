@@ -8,6 +8,7 @@
 #include "support/stage/VirtualKeyboard.hpp"
 #include <random>
 #include "core/modules/ParameterRegistry.h"
+#include "widgets/modules/ModulePowerSwitch.h"
 #include "widgets/projects/FileQuestion.h"
 #include "widgets/sequencer/PatternKeys.h"
 #include "widgets/projects/ProjectBar.h"
@@ -63,14 +64,36 @@ namespace
 			return pill != nullptr ? pill->getChoice() + (pill->hasStar() ? " *" : "") : juce::String("no bar");
 		}
 		MenuPill *templates() { return findVisible<MenuPill>(*window, [](const auto &item) { return item.getComponentID() == "presetSelector"; }); }
+		TrackLane *openSteps(int track)
+		{
+			app.processor->viewState().chooseTrack(track);
+			frames(*window);
+			auto *lane = named<TrackLane>(*window, "m" + juce::String(track + 1) + "_track");
+			if (lane == nullptr)
+				return nullptr;
+			const auto click = [&](juce::Component &control)
+			{
+				clickWindow(control, control.getLocalBounds().toFloat().getCentre(), 1);
+				frames(*window);
+			};
+			if (auto *power = findVisible<ModulePowerSwitch>(*lane, [](const auto &) { return true; }))
+				click(*power);
+			if (auto *steps = named<juce::Button>(*lane, "Use Steps"))
+				click(*steps);
+			return lane;
+		}
 		void write(int step, int track = 0)
 		{
-			app.processor->viewState().module.store(track);
+			auto *lane = openSteps(track);
+			if (lane == nullptr)
+				return check(false, "the requested track is in sight");
+			const bool blank = !written(step, track);
+			const bool sent = clickWindow(*lane, lane->field(step).getCentre(), 1);
 			frames(*window);
-			auto *lane = findVisible<TrackLane>(*window, [](const auto &) { return true; });
-			const auto at = lane->field(step).getCentre();
-			dragMouse(*lane, at, at);
-			frames(*window);
+			const bool added = blank && sent && written(step, track);
+			if (!added)
+				std::printf("  track %d, step %d, blank %d, click sent %d\n", track + 1, step + 1, blank, sent);
+			check(added, "the click writes a new step on the requested track");
 		}
 		bool written(int step, int track = 0) { return std::as_const(data()).steps({0, track, 0})[static_cast<std::size_t>(step)].gate.load(); }
 		bool undo() { const bool done = app.processor->edits().move(false); frames(*window); return done; }
@@ -106,10 +129,16 @@ namespace
 		Desktop d(folder, settings);
 		auto &data = d.data();
 		check(d.title() == "Untitled", "the first start: a project without a name, and no star");
+		d.openSteps(0);
+		check(data.choseRoll({0, 0, 0}) && !d.written(4) && d.title() == "Untitled *", "choosing Steps is an edit of its own");
 		d.write(4);
 		check(d.written(4) && d.title() == "Untitled *", "one more note: the star is beside the name of the project");
 		check(!d.templates()->hasStar(), "never beside the template");
-		check(d.undo() && !d.written(4) && d.title() == "Untitled", "undone, there is nothing to save any more");
+		check(d.undo() && !d.written(4) && data.choseRoll({0, 0, 0}) && d.title() == "Untitled *", "undoing the note leaves the choice of Steps");
+		check(d.undo() && !data.choseRoll({0, 0, 0}) && d.title() == "Untitled", "undoing that choice leaves nothing to save");
+		check(d.app.processor->edits().move(true) && data.choseRoll({0, 0, 0}) && d.title() == "Untitled *", "redo brings back Steps and the star");
+		check(d.app.processor->edits().move(true) && d.written(4) && d.title() == "Untitled *", "the next redo brings back the note");
+		check(d.undo() && d.undo() && !d.written(4) && d.title() == "Untitled", "both undone again, the project is clean");
 
 		for (const auto view : {MainView::Focus, MainView::Gestures, MainView::Room, MainView::Look, MainView::Overview})
 			showView(*d.app.processor, d.editor(), view, 2);
@@ -118,6 +147,8 @@ namespace
 		Hand hand;
 		hand.where = folder.getChildFile("Looks.grmproject");
 		check(d.save() && d.title() == "Looks", "saved");
+		d.write(5);
+		check(d.title() == "Looks *" && d.undo() && !d.written(5) && d.written(4) && d.title() == "Looks", "undoing the only new note clears the star");
 		data.selectScene(3);
 		frames(d.editor(), 5);
 		juce::Thread::sleep(100);
@@ -203,6 +234,8 @@ namespace
 		check(before.isNotEmpty() && file.loadFileAsString() == before && d.title() == "Raga", "Ctrl+S writes the project, the template is as it was");
 		auto *browser = openBrowser(d.editor(), d.templates());
 		check(browser != nullptr && button(*browser, "Save as a template...") != nullptr, "to make a template of it is a gesture of its own, in their window");
+		if (browser != nullptr)
+			browser->onDone();
 		d.write(5);
 	}
 
@@ -370,6 +403,7 @@ namespace
 	{
 		const auto disk = folder.getChildFile("app.settings"), first = folder.getChildFile("First day.grmproject"), second = folder.getChildFile("Second day.grmproject");
 		const auto options = kept(folder);
+		constexpr int DRUM = 2; // Four bodies opens with a drone on the first track and steps on the third.
 		juce::MemoryBlock left;
 		{
 			juce::PropertiesFile settings(disk, options);
@@ -381,7 +415,7 @@ namespace
 			d.project().start(ProjectStarts::all()[1]);
 			frames(d.editor());
 			hand.where = second;
-			d.write(2);
+			d.write(2, DRUM);
 			d.save();
 			disk.loadFileAsData(left); // it falls here
 		}
@@ -389,8 +423,8 @@ namespace
 		{
 			juce::PropertiesFile settings(disk, options);
 			Desktop d(folder, settings);
-			check(d.project().file() == second && d.written(2) && !d.written(1) && !d.project().isModified(), "fallen after a save: that project comes back, under its own name");
-			d.write(3);
+			check(d.project().file() == second && d.written(2, DRUM) && !d.written(1) && !d.project().isModified(), "fallen after a save: that project comes back, under its own name");
+			d.write(3, DRUM);
 			std::printf("  waits for the clock that keeps the session\n");
 			for (const auto end = juce::Time::getMillisecondCounter() + 21500; juce::Time::getMillisecondCounter() < end; juce::Thread::sleep(20))
 				flushChanges();
@@ -401,10 +435,10 @@ namespace
 		juce::PropertiesFile settings(disk, options);
 		Desktop d(folder, settings, true);
 		auto *home = named<HomePanel>(d.editor(), "Home");
-		check(d.written(3) && d.project().isModified() && home != nullptr && button(*home, "Resume unsaved session") != nullptr, "fallen with a note that was never saved: it is there, and the home says so");
+		check(d.written(3, DRUM) && d.project().isModified() && home != nullptr && button(*home, "Resume unsaved session") != nullptr, "fallen with a note that was never saved: it is there, and the home says so");
 		check(home != nullptr && press(*home, "Resume unsaved session") && d.title() == "Second day *", "taken up again, it still has its star");
 		check(d.save() && d.project().file() == second && second.loadFileAsString() != first.loadFileAsString() && d.title() == "Second day", "Ctrl+S writes it in its own file");
-		check(ProjectManager(*d.app.processor, settings).open(second) && d.written(3), "with the note");
+		check(ProjectManager(*d.app.processor, settings).open(second) && d.written(3, DRUM), "with the note");
 	}
 
 	// What the settings may hold when the application starts.
