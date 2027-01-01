@@ -4,6 +4,7 @@
 #include <array>
 #include "core/engine/KeyboardVoices.h"
 #include "core/player/speech/MouthHand.h"
+#include "core/player/speech/MouthListener.h"
 #include "core/player/speech/WordHand.h"
 #include "core/rolls/sung/KeyTexts.h"
 #include "core/winds/SungBreath.h"
@@ -19,6 +20,7 @@ namespace instrument
 		explicit SpeakingKeys(KeyboardVoices &played) : voices(played) {}
 		static bool are(const Model &model, int module) { return model.modules[module].mouthKeys || model.modules[module].wordKeys; }
 		void sing(KeyTexts *written) { texts = written; } // before anything sounds
+		void tellTo(MouthListener *who) { listener = who; } // what the keys of a mouth make it do; before anything sounds
 		static bool can(const Model &model, int module) { return SungBreath::speaks(model.modules[module]); } // the window has a mouth of its own
 		// A new slot, or -1: as KeyboardVoices::attack.
 		int press(const Model &model, int module, int key, double velocity, double sampleRate, const VowelSpot *vowel = nullptr);
@@ -50,11 +52,13 @@ namespace instrument
 		const Mouth &at(int module) const { return mouths[static_cast<std::size_t>(module)]; }
 		static int heightOf(const Model &model, int module, double velocity);
 		int obey(const Model &model, int module, const MouthMove &move, double sampleRate);
+		void tell(const Model &model, int module, MouthMove move) const;
 		MouthHand::Moves read(const Model &model, int module, int key, double velocity);
 		int begin(const Model &model, int module, int key, double velocity, double sampleRate);
 
 		KeyboardVoices &voices;
 		KeyTexts *texts = nullptr;
+		MouthListener *listener = nullptr;
 		std::array<Mouth, NUM_MODULES> mouths{};
 	};
 }

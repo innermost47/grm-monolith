@@ -259,6 +259,8 @@ The **Mouth** page of Focus shows all of it: a table of every consonant the mode
 
 The mode belongs to one module and is saved with it: the others keep their notes. Press **Notes** to turn it off. Ejectives and clicks are not there yet.
 
+**Record what the mouth says.** Press Record while the keys are a mouth: every time it opens is a syllable on a note, in the **Voice roll**, at the height and the strength that were heard. A vowel that slides is one syllable from the first to the last, another note under an open mouth holds the vowel, a mouth that stays shut on a note is hummed, and a consonant with no vowel after it ends the word. A track that had steps or plain notes opens as a Voice roll, its notes kept, and one undo takes the take back. The roll is one singer: of a chord, it writes every note and sings one. Nothing is written on a Paint roll or on locked notes.
+
 ### Writing a song
 
 The **Voice roll** of the sequencer writes what a voice sings, in any language, or in none: it only knows the sounds a mouth can make. Load **Singer with Words**, or give any singer the **Singing words** style.

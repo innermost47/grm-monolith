@@ -44,6 +44,7 @@ namespace instrument
 		Syllable vowel;
 		if (at != phrase.notes.end() && !at->word.holds)
 			vowel.vowels = at->word.sounds.vowels;
+		vowel.after = note.word.sounds.after; // what ends the word may be said on the last of its notes
 		return vowel;
 	}
 
@@ -76,6 +77,8 @@ namespace instrument
 			}
 			else if (!holds)
 				write.put(i, Part::Before, own.before, 0, note.start - Utterance::before(own) / secondsPerQuarter, 1.0);
+			if (holds && own.after[0].which >= 0)
+				said.after = own.after;
 			if (holds)
 				out.back().length = std::max(0.0, std::min(out.back().end(), note.start) - out.back().start);
 			else

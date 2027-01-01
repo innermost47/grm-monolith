@@ -85,6 +85,36 @@ namespace instrument
 		return true;
 	}
 
+	bool PhraseRecorder::pull(SungTouch &touch)
+	{
+		const auto scope = mouthFifo.read(1);
+		if (scope.blockSize1 == 0)
+			return false;
+		touch = mouthQueue[static_cast<std::size_t>(scope.startIndex1)];
+		return true;
+	}
+
+	void PhraseRecorder::moved(int module, const MouthMove &move, int note)
+	{
+		const auto &track = tracks[static_cast<std::size_t>(module)];
+		if (!armed() || (listening.load(std::memory_order_relaxed) >> module & 1u) == 0 || !track.rolling)
+			return;
+		const bool speaks = move.what == MouthMove::What::Say || move.what == MouthMove::What::Sing;
+		const SungTouch touch{move, track.position, track.song, module, note, speaks && startsRewrite(module)};
+		const auto scope = mouthFifo.write(1);
+		if (scope.blockSize1 > 0)
+			mouthQueue[static_cast<std::size_t>(scope.startIndex1)] = touch;
+	}
+
+	bool PhraseRecorder::startsRewrite(int index)
+	{
+		auto &track = tracks[static_cast<std::size_t>(index)];
+		if (!track.writable || !rewriting(index))
+			return false;
+		const double snapped = track.grid.on() ? Quantizer::nearest(track.grid, track.place) : track.place;
+		return track.turns.start(track.place, snapped, track.loopStart);
+	}
+
 	void PhraseRecorder::push(const PhraseTouch &touch)
 	{
 		const auto scope = fifo.write(1);
@@ -111,8 +141,11 @@ namespace instrument
 		const bool written = writes % 2 != 0 || std::exchange(track.writes, writes) != writes;
 		track.position = position;
 		track.song = song;
-		if (told && track.paint.step > 0.0)
+		if (told)
+		{
 			beats[place].store(song, std::memory_order_relaxed);
+			places[place].store(position, std::memory_order_relaxed);
+		}
 		for (int t = LfoNone + 1; t < PHRASE_LANES; ++t)
 		{
 			const auto i = static_cast<std::size_t>(t);
@@ -169,6 +202,9 @@ namespace instrument
 		record &= modules;
 		const unsigned spoken = engine.parts().spoken(note); // the keys of a mouth are no notes
 		record &= ~spoken;
+		for (std::size_t t = 0; t < NUM_MODULES; ++t) // their notes come with what they say: moved()
+			if ((engine.parts().mouths() >> t & 1u) != 0 && tracks[t].paint.step <= 0.0)
+				record &= ~(1u << t);
 		for (std::size_t t = 0; t < tracks.size(); ++t)
 		{
 			const unsigned bit = 1u << t;
@@ -220,12 +256,7 @@ namespace instrument
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 			if (auto &track = tracks[static_cast<std::size_t>(t)]; (told >> t & 1u) != 0 && track.rolling)
 			{
-				bool first = false;
-				if (velocity > 0.0f && track.writable && rewriting(t))
-				{
-					const double snapped = track.grid.on() ? Quantizer::nearest(track.grid, track.place) : track.place;
-					first = track.turns.start(track.place, snapped, track.loopStart);
-				}
+				const bool first = velocity > 0.0f && startsRewrite(t);
 				PhraseTouch touch{LfoNone, track.position, track.song, velocity > 0.0f && engine != nullptr ? engine->parts().strengthOf(t, velocity) : velocity, note, t, first}; // the roll keeps what was heard
 				touch.paint = track.paint;
 				if (velocity > 0.0f && engine != nullptr && place::isModule(t))

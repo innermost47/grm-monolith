@@ -19,20 +19,21 @@ namespace instrument
 					return typed;
 			return sign;
 		}
-		std::string spell(const Syllable &said)
-		{
-			std::string text;
-			for (const auto *group : {&said.before, &said.vowels, &said.after})
-			{
-				std::string part;
-				for (const auto &sound : *group)
-					if (sound.which >= 0)
-						part += lettersOf(SpokenSounds::at(sound.which).symbol);
-				text += part == "tsh" ? "ch" : part;
-			}
-			return text;
-		}
 	}
+	std::string TongueSpelling::spell(const Syllable &said)
+	{
+		std::string text;
+		for (const auto *group : {&said.before, &said.vowels, &said.after})
+		{
+			std::string part;
+			for (const auto &sound : *group)
+				if (sound.which >= 0)
+					part += lettersOf(SpokenSounds::at(sound.which).symbol);
+			text += part == "tsh" ? "ch" : part;
+		}
+		return text;
+	}
+
 
 	std::vector<SungWord> TongueSpelling::of(const Tongue::Word &word)
 	{

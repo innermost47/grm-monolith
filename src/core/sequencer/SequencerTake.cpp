@@ -5,6 +5,7 @@
 #include "PluginProcessor.h"
 #include "core/drums/DrumKit.h"
 #include "core/strings/ModuleStrings.h"
+#include "core/rolls/RollSwitch.h"
 #include "core/sequencer/PatternBank.h"
 
 namespace instrument
@@ -71,6 +72,7 @@ namespace instrument
 		patterns = {};
 		takes = {};
 		steps = {};
+		scribes = {};
 		before = {};
 	}
 
@@ -116,6 +118,25 @@ namespace instrument
 		return word;
 	}
 
+	// Its words need a Voice roll: one comes where there were steps or notes, which stay. A Paint roll keeps its own notes, as they are played.
+	bool SequencerTake::sing(int track, const MouthScribe::Notes &said, Phrase &phrase)
+	{
+		if (said.empty() || phrase.locked[NOTE_LANE] || (phrase.enabled && phrase.paint))
+			return false;
+		const auto t = static_cast<std::size_t>(track);
+		if (!phrase.enabled || !(phrase.voice || phrase.drone))
+			phrase = RollSwitch::to(RollKind::Voice, &phrase, data.steps(patterns[t]), data.trackGrid(patterns[t]));
+		for (const auto &one : said)
+		{
+			takes[t].obey(rulesOf(track));
+			PhraseTouch touch{LfoNone, one.from.position, one.from.song, one.velocity, one.key, track, one.startsRewrite};
+			takes[t].add(touch, phrase, one.word);
+			touch = {LfoNone, one.to.position, one.to.song, 0.0f, one.key, track};
+			takes[t].add(touch, phrase);
+		}
+		return true;
+	}
+
 	void SequencerTake::drain()
 	{
 		std::array<Phrase, SEQ_TRACKS> phrases;
@@ -153,6 +174,13 @@ namespace instrument
 			}
 			takes[t].add(touch, phrase, pressed ? wordOf(touch, phrase) : SungWord{});
 		}
+		SungTouch sung;
+		while (tape.pull(sung))
+		{
+			const auto t = static_cast<std::size_t>(sung.track);
+			if (const auto said = scribes[t].add(sung, 60.0 / data.displayedTempo()); !said.empty())
+				sing(sung.track, said, edit(t));
+		}
 		for (int t = 0; t < SEQ_TRACKS; ++t)
 		{
 			const auto i = static_cast<std::size_t>(t);
@@ -180,6 +208,8 @@ namespace instrument
 		{
 			const auto i = static_cast<std::size_t>(t);
 			taken[i] = data.phrases.edit(patterns[i]);
+			if (place::isModule(t))
+				sing(t, scribes[i].finish({tape.lastPlace(i), tape.lastBeat(i)}), taken[i]);
 			takes[i].finish(taken[i], tape.lastBeat(i));
 			const auto &old = before[i];
 			const bool opened = old == nullptr || !old->moves(); // for this take

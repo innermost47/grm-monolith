@@ -206,6 +206,7 @@ GrmMonolithAudioProcessor::GrmMonolithAudioProcessor(juce::File presetFolder)
 	engine.listen(sequencer.feel, &sequencer);
 	engine.setGestures(&phrasePlayer);
 	engine.singFrom(&texts);
+	engine.tellMouths(&phraseRecorder);
 	instrument::SceneSoundSync::Live live;
 	live.parameters = &parameterSource;
 	live.write = [this](const instrument::SceneSound& sound)

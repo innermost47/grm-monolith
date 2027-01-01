@@ -89,12 +89,27 @@ namespace instrument
 		return slot;
 	}
 
+	// As it is heard: where the octave of the keyboard puts it, and as loud as the keys of this module answer.
+	void SpeakingKeys::tell(const Model &model, int module, MouthMove move) const
+	{
+		if (listener == nullptr)
+			return;
+		const int key = at(module).key;
+		if (move.velocity > 0.0)
+			move.velocity = model.place(module).strengthOf(move.velocity);
+		listener->moved(module, move, key == NONE ? NONE : std::clamp(key + model.modules[module].keyShift, 0, MIDI_KEY_COUNT - 1));
+	}
+
 	int SpeakingKeys::press(const Model &model, int module, int key, double velocity, double sampleRate, const VowelSpot *vowel)
 	{
 		int slot = NONE;
 		const bool text = vowel == nullptr && model.modules[module].wordKeys && !model.modules[module].mouthKeys;
 		for (const auto &move : text ? read(model, module, key, velocity) : at(module).hand.press(key, velocity, vowel))
+		{
 			slot = std::max(slot, obey(model, module, move, sampleRate));
+			if (!text)
+				tell(model, module, move);
+		}
 		return slot;
 	}
 
@@ -124,7 +139,11 @@ namespace instrument
 		auto &mouth = at(module);
 		const bool text = mouth.words.holds(key);
 		for (const auto &move : text ? mouth.words.lift(key) : mouth.hand.lift(key))
+		{
 			obey(model, module, move, 0.0);
+			if (!text)
+				tell(model, module, move);
+		}
 		if (text && texts != nullptr)
 			texts->tell(module, mouth.words.now(), mouth.words.coming());
 		mouth.alone = mouth.key != NONE && !mouth.speaks && mouth.note() == NONE;

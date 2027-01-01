@@ -167,6 +167,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungLine.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/KeyTextKeeper.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/KeyTexts.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/MouthScribe.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SongText.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungSheet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungTimes.cpp

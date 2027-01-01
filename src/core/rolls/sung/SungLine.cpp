@@ -77,7 +77,11 @@ namespace instrument
 			else if (sounding && !early && touches && !(note->word.none() && note->note == held.note)) // without a word, the same note twice is struck twice
 			{
 				if (note->word.holds)
+				{
 					engine.saySequencerModule(track, note->word.sounds, Utterance::AT_ONCE);
+					if (note->word.sounds.after[0].which >= 0)
+						saying.after = note->word.sounds.after;
+				}
 				else
 				{
 					if (told != note->start)

@@ -5,6 +5,7 @@
 #include <map>
 #include "core/rolls/PhraseRecorder.h"
 #include "core/rolls/PhraseTake.h"
+#include "core/rolls/sung/MouthScribe.h"
 #include "core/sequencer/StepTake.h"
 #include "models/sequencer/SequencerData.h"
 #include "models/dice/TakeRules.hpp"
@@ -35,6 +36,7 @@ namespace instrument
 		void open();
 		void commit(); // one step of the history, however many times the loop turned
 		void drain();
+		bool sing(int track, const MouthScribe::Notes &said, Phrase &phrase); // what a mouth that is played said, in the Voice roll
 		SungWord wordOf(const PhraseTouch &touch, Phrase &phrase) const; // that a key sang: it no longer waits for a note
 
 		GrmMonolithAudioProcessor &processor;
@@ -42,6 +44,7 @@ namespace instrument
 		PhraseRecorder &tape;
 		std::array<PhraseTake, SEQ_TRACKS> takes;
 		std::array<StepTake, SEQ_TRACKS> steps;
+		std::array<MouthScribe, NUM_MODULES> scribes;
 		std::array<PhraseBank::Shared, SEQ_TRACKS> before; // what an undo gives back
 		SequencerData::ScenePatterns patterns; // that it writes in
 		bool rolling = false;

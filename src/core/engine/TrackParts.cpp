@@ -31,12 +31,13 @@ namespace instrument
 		return place::isModule(p) ? model.modules[p].geom != GEOM_OFF : seat(p).taken() && model.seat(p).count > 0;
 	}
 
-	unsigned TrackParts::spoken(int note) const
+	unsigned TrackParts::spoken(int note) const { return MouthTable::keyOf(note).role != MouthKey::Role::Note ? mouths() : 0u; }
+
+	unsigned TrackParts::mouths() const
 	{
 		unsigned found = 0;
-		if (MouthTable::keyOf(note).role != MouthKey::Role::Note)
-			for (int m = 0; m < NUM_MODULES; ++m)
-				found |= model.place(m).mouthKeys ? 1u << m : 0u;
+		for (int m = 0; m < NUM_MODULES; ++m)
+			found |= model.place(m).mouthKeys ? 1u << m : 0u;
 		return found;
 	}
 

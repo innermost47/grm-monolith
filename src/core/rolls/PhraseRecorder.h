@@ -7,8 +7,10 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include "models/rolls/PhraseLanes.hpp"
 #include "models/rolls/PhraseTouch.hpp"
+#include "models/rolls/SungTouch.hpp"
 #include "models/sequencer/PatternId.hpp"
 #include "models/sequencer/SequencerGrid.hpp"
+#include "core/player/speech/MouthListener.h"
 #include "core/rolls/RewriteTurns.h"
 
 namespace instrument
@@ -20,7 +22,7 @@ namespace instrument
 	// Watches the knobs of the modules while their phrases play, from the audio thread: whatever moves them (mouse, MIDI
 	// controller, host) is stamped at its own place, before any smoothing. A knob in the hand is heard instead of its curve;
 	// while a take is on, what it does is handed to the interface without lock.
-	class PhraseRecorder
+	class PhraseRecorder : public MouthListener
 	{
 	public:
 		using Knobs = std::array<std::array<const std::atomic<float> *, PHRASE_LANES>, SEQ_TRACKS>;
@@ -32,6 +34,7 @@ namespace instrument
 		void listenTo(unsigned these) { listening.store(these, std::memory_order_relaxed); } // the tracks that take the keys, one bit each
 		void rewrite(int mode, bool grid);
 		bool pull(PhraseTouch &touch);
+		bool pull(SungTouch &touch); // what the mouths did
 		// The mouse holds this knob, or lets it go.
 		void hold(int track, int target, bool on) { held[static_cast<std::size_t>(track)][static_cast<std::size_t>(target)].store(on, std::memory_order_relaxed); }
 
@@ -43,6 +46,8 @@ namespace instrument
 		void perform(Engine &engine, int note, bool on, float velocity, unsigned modules, int root, int scale);
 		void resetKeys();
 		double lastBeat(std::size_t track) const { return beats[track].load(std::memory_order_relaxed); }
+		double lastPlace(std::size_t track) const { return places[track].load(std::memory_order_relaxed); } // in the phrase, at that beat
+		void moved(int module, const MouthMove &move, int note) override;
 		void key(int note, float velocity, unsigned modules = ~0u, const Engine *engine = nullptr); // those it plays; from the engine, the touch and the word of each
 		// Whether the knob is in the musician's hand.
 		bool touched(int track, int target) const
@@ -68,6 +73,7 @@ namespace instrument
 		};
 		void push(const PhraseTouch &touch);
 		bool rewriting(int track) const;
+		bool startsRewrite(int track); // the first thing the hands play in a pass that replaces
 		std::atomic<int> rewriteMode{-1};
 		std::atomic<bool> useGrid{false};
 		std::atomic<unsigned> revision{0};
@@ -79,7 +85,10 @@ namespace instrument
 		std::array<std::array<std::atomic<bool>, PHRASE_LANES>, SEQ_TRACKS> held{};
 		juce::AbstractFifo fifo{CAPACITY};
 		std::array<PhraseTouch, CAPACITY> queue;
-		std::array<std::atomic<double>, SEQ_TRACKS> beats{};
+		static constexpr int MOVES = 1024;
+		juce::AbstractFifo mouthFifo{MOVES};
+		std::array<SungTouch, MOVES> mouthQueue;
+		std::array<std::atomic<double>, SEQ_TRACKS> beats{}, places{};
 		std::array<Track, SEQ_TRACKS> tracks;
 	};
 }

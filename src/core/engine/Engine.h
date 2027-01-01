@@ -118,6 +118,7 @@ namespace instrument
 		void endAnswer(int place, int key);
 		// Gestures the voices of the sequencer follow (nullptr: none). Kept by the caller as long as the engine renders.
 		void setGestures(const GestureSource *source);
+		void tellMouths(MouthListener *who) { speaking.tellTo(who); } // what the keys of a mouth do; before anything sounds
 		void singFrom(KeyTexts *texts) { speaking.sing(texts); } // the words of the keys; before anything sounds
 		SpeakingKeys::Sung sung(int module, int key) const { return speaking.sung(module, key); } // audio thread
 		void setPedalValue(int value, unsigned modules = EVERY_MODULE);

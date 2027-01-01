@@ -92,6 +92,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/winds/VoiceAttackTest.cpp
     cases/winds/voice/AirTubeTest.cpp
     cases/winds/voice/MouthKeysTest.cpp
+    cases/winds/voice/MouthTakeTest.cpp
     cases/winds/voice/SongDiceTest.cpp
     cases/winds/voice/SungWordsTest.cpp
     cases/winds/voice/VoiceForwardTest.cpp
@@ -265,6 +266,7 @@ grm_add_editor_test(sequencer/RollFitUi)
 grm_add_editor_test(sequencer/FluteRollUi)
 grm_add_editor_test(sequencer/VoiceRollUi)
 grm_add_editor_test(sequencer/SongPageUi)
+grm_add_editor_test(sequencer/MouthTakeUi)
 grm_add_editor_test(sequencer/AnimateUi)
 grm_add_editor_test(dice/DiceUi)
 grm_add_editor_test(dice/DiceFeelUi)

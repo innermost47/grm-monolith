@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <string>
 #include <vector>
 #include "models/speech/SungWord.hpp"
 #include "models/speech/Tongue.hpp"
@@ -11,6 +12,7 @@ namespace instrument
 	class TongueSpelling
 	{
 	public:
+		static std::string spell(const Syllable &said);
 		static std::vector<SungWord> of(const Tongue::Word &word);
 	};
 }
