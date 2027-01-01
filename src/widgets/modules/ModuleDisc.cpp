@@ -6,6 +6,7 @@
 #include "models/gestures/LfoParams.hpp"
 #include "models/window/ui.hpp"
 #include "style/BodySketch.h"
+#include "style/DepthInk.h"
 
 namespace
 {
@@ -58,13 +59,13 @@ void ModuleDisc::paint(juce::Graphics &g)
 		const float r = radius * (ORBIT + NEXT * static_cast<float>(orbit++));
 		const auto angle = static_cast<float>(ui.gestures.phase(module, s)) * juce::MathConstants<float>::twoPi;
 		const float size = SMALLEST + (LARGEST - SMALLEST) * juce::jlimit(0.0f, 1.0f, std::abs(static_cast<float>(gesture.depth)));
-		const auto ink = ui::moduleInk(module);
+		const auto ink = ui::moduleInk(module).withAlpha(ui::depthInk(gesture.depth));
 		for (int i = 0; i < TRAIL_STEPS; ++i)
 		{
 			const float from = angle - TRAIL * static_cast<float>(i + 1) / TRAIL_STEPS, to = angle - TRAIL * static_cast<float>(i) / TRAIL_STEPS, near = 1.0f - static_cast<float>(i) / TRAIL_STEPS;
 			juce::Path trail;
 			trail.addCentredArc(centre.x, centre.y, r, r, 0.0f, from, to, true);
-			g.setColour(ink.withAlpha(0.55f * near * near));
+			g.setColour(ink.withMultipliedAlpha(0.55f * near * near));
 			g.strokePath(trail, juce::PathStrokeType(0.35f * size * near + 0.6f));
 		}
 		g.setColour(ink);

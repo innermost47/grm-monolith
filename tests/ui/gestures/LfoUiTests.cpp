@@ -6,6 +6,7 @@
 #include "core/gestures/GestureConstants.hpp"
 #include "core/gestures/GesturePreview.h"
 #include "models/bodies/ModuleGeom.hpp"
+#include "widgets/modules/ModuleDisc.h"
 #include "widgets/gestures/GestureCircle.h"
 #include "widgets/gestures/GesturePicker.h"
 #include "widgets/gestures/GesturesPage.h"
@@ -209,6 +210,48 @@ int main(int argc, char **argv)
 	showView(*processor, editor, MainView::Gestures);
 	if (argc > 1)
 		preview(editor, argv[1]);
+
+	// What turns around a module is seen as much as its depth: not at all without any, whole at the most.
+	{
+		auto *disc = named<ModuleDisc>(editor, "m1_disc");
+		const auto depths = [&](float depth)
+		{
+			for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+				set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_depth", depth);
+			frames(editor);
+			return disc->createComponentSnapshot(disc->getLocalBounds());
+		};
+		std::vector<float> before;
+		for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+			before.push_back(state.getRawParameterValue(juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_depth")->load());
+		const auto none = depths(0.0f);
+		const auto ink = [&](const juce::Image &seen)
+		{
+			double sum = 0.0;
+			for (int y = 0; y < seen.getHeight(); ++y)
+				for (int x = 0; x < seen.getWidth(); ++x)
+					sum += std::abs(seen.getPixelAt(x, y).getBrightness() - none.getPixelAt(x, y).getBrightness());
+			return sum;
+		};
+		const double still = ink(depths(0.0f)), light = ink(depths(0.1f)), half = ink(depths(0.5f));
+		preview(editor, "gestures-half.png");
+		const double whole = ink(depths(1.0f));
+		preview(editor, "gestures-full.png");
+		std::printf("  ink around the module: %.1f without depth, %.1f at a tenth, %.1f at half, %.1f at the most\n", still, light, half, whole);
+		check(still < 0.05 * light && light < 0.8 * half && half < 0.85 * whole, "what turns around a module is as plain as its depth, and gone without any");
+		set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", 2)) + "lfo_depth", 0.0f);
+		set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", 3)) + "lfo_depth", 0.25f);
+		frames(editor);
+		preview(editor, "gestures-mixed.png");
+		processor->viewState().mixer.store(true);
+		frames(editor, 6);
+		preview(editor, "gestures-mixer.png");
+		processor->viewState().mixer.store(false);
+		frames(editor, 6);
+		for (int slot = 0; slot < LFOS_PER_MODULE; ++slot)
+			set(state, juce::String(ParameterRegistry::lfoPrefix("m1_", slot)) + "lfo_depth", before[static_cast<std::size_t>(slot)]);
+		frames(editor);
+	}
 
 	// While a sequence plays, its curves hold the knobs, in their own colour: a phrase at its place, the steps by their share.
 	{

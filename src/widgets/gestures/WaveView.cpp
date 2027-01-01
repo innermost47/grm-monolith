@@ -4,6 +4,7 @@
 #include "core/modules/ParameterRegistry.h"
 #include "models/window/ChoiceIconSet.hpp"
 #include "style/BrushStroke.h"
+#include "style/DepthInk.h"
 #include "style/MenuPlace.h"
 #include "widgets/shell/MenuPill.h"
 
@@ -64,7 +65,7 @@ void WaveView::paint(juce::Graphics &g)
 	g.fillPath(BrushStroke::along(line, juce::jlimit(4.0f, 9.0f, getHeight() * 0.11f)));
 	if (dot >= 0.0f && aimed)
 	{
-		g.setColour(juce::Colour(ui::palette().warmWhite));
+		g.setColour(juce::Colour(ui::palette().warmWhite).withAlpha(ui::depthInk(depth)));
 		g.fillEllipse(juce::Rectangle<float>(DOT, DOT).withCentre(at(dot, 0.5 * TURNS + dot - 0.5)));
 	}
 }

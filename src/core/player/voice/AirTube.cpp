@@ -3,6 +3,7 @@
 #include "core/player/voice/AirTube.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include "core/engine/CoreConstants.hpp"
 #include "core/player/Mouth.h"
 #include "core/player/MouthAnatomy.hpp"
@@ -18,6 +19,7 @@ namespace instrument
 		constexpr double AIR = anatomy::AIR_DENSITY;
 		constexpr int LIPS = MouthSlices::COUNT, NOSTRILS = StillSlices::COUNT, FIRST_NARROWING = 10; // the tube over the folds is always narrow
 
+		constexpr double ANSWERS = 0.5; // how much slices answer one another within a sample: from a quarter on, sound may cross as many as it likes; twice that, for the pockets, the nose and the folds
 		constexpr double WALL = 1e30; // as heavy: it does not move
 		constexpr double LEANS = 0.02; // how softly what beats leaves the walls around it, of both their areas (estimate)
 		constexpr double VELAR_LENGTH = anatomy::VELAR_LENGTH, ALONG[] = {0.5, 0.3, 0.2};
@@ -140,13 +142,48 @@ namespace instrument
 	}
 
 	// A piston in a sphere (Flanagan 1972).
-	double AirTube::Outlet::release(double u, double drive, double a, double step, double dt)
+	double AirTube::Outlet::push(double u, double drive, double a, double step, double dt, double exact)
 	{
 		const double mass = 0.5 * AIR * step / a, sound = 128.0 * AIR * SOUND_SPEED / (9.0 * PI * PI * a), load = 8.0 * AIR / (3.0 * PI * std::sqrt(PI * a));
-		const double still = 4.0 * PI * AIR_VISCOSITY * step / (a * a), lost = u > 0.0 ? jet(a) * u : 0.0, way = dt * sound / load;
-		u = (u * mass / dt + drive + sound * air) / (mass / dt + still + lost + sound);
+		const double still = 4.0 * PI * AIR_VISCOSITY * step / (a * a), lost = u > 0.0 ? jet(a) * u : 0.0;
+		way = dt * sound / load;
+		const double answers = sound / (1.0 + exact * way);
+		opposed = mass / dt + still + lost + answers;
+		return (u * mass / dt + drive + answers * air) / opposed;
+	}
+
+	double AirTube::Outlet::release(double u)
+	{
 		air = (air + way * u) / (1.0 + way);
 		return u;
+	}
+
+	// In a mouth so short that sound may cross more than a slice in one sample, each slice has to answer its neighbours within that sample: the
+	// pressures of this one and of the one before, whose flows were `before`, are weighed in (the theta scheme of the wave equation), which adds no
+	// loss. A line of unknowns, each tied to the next: solved in one way there and one way back (Thomas).
+	void AirTube::join(double push, const double *before)
+	{
+		double tied[LIPS + 1], rest[LIPS + 1], stiff[LIPS];
+		for (int i = 0; i < LIPS; ++i)
+			stiff[i] = ANSWERS * push * mouth.narrow[i];
+		stiff[softPalate] = ANSWERS * push / (mouth.area[softPalate] + door);
+		tied[0] = 0.0;
+		rest[0] = mouth.flow[0];
+		for (int i = 1; i <= LIPS; ++i)
+		{
+			const double inner = stiff[i - 1], outer = i < LIPS ? stiff[i] : 0.0; // the slices on its two sides, or the room
+			const double swung = inner * (before[i - 1] - before[i]) - (i < LIPS ? outer * (before[i] - before[i + 1]) : 0.0);
+			const double one = 1.0 / (mouth.opposed[i] + inner * (1.0 - tied[i - 1]) + outer);
+			tied[i] = outer * one;
+			rest[i] = (mouth.opposed[i] * mouth.flow[i] - swung + inner * rest[i - 1]) * one;
+		}
+		double next = 0.0;
+		for (int i = LIPS; i > 0; --i)
+		{
+			const double now = rest[i] + tied[i] * next;
+			mouth.slow[i] += lagOf(dt) * (now - mouth.flow[i]);
+			next = mouth.flow[i] = now;
+		}
 	}
 
 	// The noise of the narrowest place; returns what of it is made in front of the lips.
@@ -200,7 +237,7 @@ namespace instrument
 
 	double AirTube::next(double glottis)
 	{
-		mouth.flow[0] = glottis + pushes.now;
+		const double entered = std::exchange(mouth.flow[0], glottis + pushes.now);
 		const double onTheWay = sliding > 0 ? 1.0 : 0.0;
 		if (sliding > 0)
 		{
@@ -217,8 +254,20 @@ namespace instrument
 		const double crossed = mouth.flow[LIPS], breathed = still.flow[NOSTRILS], push = dt * SPRING / length;
 		const MouthStep step{0.5 * AIR * length / dt, 8.0 * PI * AIR_VISCOSITY * length, LOW_FRICTION * length, HIGH_FRICTION * length, 0.5 * AIR, lagOf(dt),
 							 push, 2.0 * std::sqrt(PI) * length, length, heaped, dt, soft, onTheWay};
+		const double crosses = SOUND_SPEED * dt / length, hurried = std::max(1.0, crosses * crosses); // slices that sound crosses in one sample
+		double flows[LIPS + 1];
+		const bool tiny = length < SHORTEST; // no one was born with such a mouth
+		if (tiny)
+		{
+			std::copy(mouth.flow, mouth.flow + LIPS + 1, flows);
+			flows[0] = entered;
+		}
 		kernels.crossMouth(mouth, step);
-		mouth.flow[LIPS] = lips.release(crossed, mouth.pressure[LIPS - 1] + before, mouth.area[LIPS - 1], length, dt);
+		mouth.flow[LIPS] = lips.push(crossed, mouth.pressure[LIPS - 1] + before, mouth.area[LIPS - 1], length, dt, tiny ? std::min(1.0, 4.0 - 4.0 * length / SHORTEST) : 0.0);
+		mouth.opposed[LIPS] = lips.opposed;
+		if (tiny)
+			join(push, flows);
+		lips.release(mouth.flow[LIPS]);
 
 		const Edge way(door, door, VELAR_LENGTH, 1.0, dt);
 		double &entering = still.flow[0], &lazy = still.slow[0];
@@ -228,10 +277,10 @@ namespace instrument
 		{
 			// They open into that slice: squeezed, it is as thin a way for them as for the rest.
 			still.pressure[StillSlices::POCKETS - 1] = mouth.pressure[pockets];
-			still.inertia[StillSlices::POCKETS] = std::max(mouthful, AIR * length * mouth.narrow[pockets] / dt);
+			still.inertia[StillSlices::POCKETS] = std::max(mouthful, AIR * length * hurried * mouth.narrow[pockets] / dt);
 		}
 		kernels.crossStill(still, lagOf(dt));
-		still.flow[NOSTRILS] = nostrils.release(breathed, still.pressure[NOSTRILS - 1] + sniff.next(breathed, nostrilArea, dt), nostrilArea, noseLength, dt);
+		still.flow[NOSTRILS] = nostrils.release(nostrils.push(breathed, still.pressure[NOSTRILS - 1] + sniff.next(breathed, nostrilArea, dt), nostrilArea, noseLength, dt));
 
 		const double held = mouth.pressure[softPalate], wide = mouth.area[softPalate], open = 1.0 / (wide + door);
 		const auto sums = kernels.yieldMouth(mouth, step);

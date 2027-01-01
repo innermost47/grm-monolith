@@ -17,6 +17,7 @@
 #include "core/player/voice/AirwayConstants.hpp"
 #include "core/player/voice/Teeth.h"
 #include "core/simd/AirKernels.h"
+#include "core/winds/VocalConstants.hpp"
 #include "models/winds/Singer.hpp"
 
 namespace grmtest
@@ -71,18 +72,29 @@ namespace grmtest
 		}
 
 		// Struck at the glottis by a drop of air, it rings where AirwayAcoustics says.
-		bool rings()
+		// How long a mouth is over what it was born with, as the Tract Length knob makes it.
+		void stretch(AirwayShape &shape, double longer)
 		{
+			shape.step *= longer;
+			shape.velum *= longer;
+		}
+
+		// `length`: of the tract on the knob, m; 0: their own.
+		bool rings(double length)
+		{
+			constexpr double HEARD = 10000.0; // Hz: above, a mouth of 2 cm rings where no vowel does, over the few samples a swing has
 			constexpr double FAR = 0.07;
 			bool ok = true;
 			for (int who = 0; who < SINGER_COUNT; ++who)
 				for (const int vowel : {anatomy::VowelA, anatomy::VowelI, anatomy::VowelU})
 				{
 					auto shape = Mouth::airway(who, anatomy::VOWEL_GESTURES[vowel]);
-					shape.pockets = beside(who);
+					if (length > 0.0)
+						stretch(shape, length / vocal::TRACT_LENGTHS[who]);
+					shape.pockets = length <= 0.0 ? beside(who) : AirwayPockets{};
 					const auto known = AirwayAcoustics::solve(shape, 3);
 					auto air = std::make_unique<AirTube>(1u);
-					air->start(who, beside(who), RATE);
+					air->start(who, shape.pockets, RATE);
 					air->shape(shape, 0.0, 1.0, 0.0);
 					std::vector<double> heard(static_cast<std::size_t>(0.08 * RATE));
 					for (std::size_t n = 0; n < heard.size(); ++n)
@@ -91,7 +103,7 @@ namespace grmtest
 						air->next(t < 1.0 ? 1e-7 * (1.0 - std::cos(2.0 * PI * t)) : 0.0);
 						heard[n] = air->above();
 					}
-					for (int k = 0; k < 2; ++k)
+					for (int k = 0; k < 2 && known.hz[k] < HEARD; ++k)
 					{
 						double best = 0.0, at = 0.0;
 						for (double hz = known.hz[k] * 0.9; hz < known.hz[k] * 1.1; hz *= 1.004)
@@ -108,6 +120,7 @@ namespace grmtest
 						}
 					}
 				}
+			std::printf("    %.2f m from the folds to the lips (0: what they were born with):\n", length);
 			return expect(ok, "it rings where its resonances were solved");
 		}
 
@@ -301,7 +314,7 @@ namespace grmtest
 		}
 
 		// Whatever the mouth, wherever it shuts and at every rate a host may ask, it stays a sound.
-		bool holds()
+		bool holds(double longer)
 		{
 			bool ok = true, longEnough = true;
 			double loudest = 0.0;
@@ -326,28 +339,32 @@ namespace grmtest
 							piston = any(dice) < 0.3 ? 3e-4 * (any(dice) - 0.5) : 0.0;
 							push = 3000.0 * any(dice);
 						}
-						const auto m = pinched(who, g, place, std::max(0.0, left));
+						auto m = pinched(who, g, place, std::max(0.0, left));
 						longEnough &= m.step >= airway::SHORTEST;
+						stretch(m, ms < 100 ? longer : std::pow(longer, 0.5 - 0.5 * std::cos(ms * 0.02))); // there from the start, then brought back to theirs, and again
 						air->shape(m, velum, 10.0, piston);
 						for (int n = 0; n < static_cast<int>(rate / 1000.0); ++n)
 							loudest = std::max(loudest, std::abs(air->next((push - air->above()) / (THROUGH + air->impedance()))));
 					}
 					ok &= std::isfinite(loudest);
 				}
-			std::printf("    the loudest of all: %.1f Pa at a metre\n", loudest);
+			std::printf("    the loudest of all, %.2f times as long: %.1f Pa at a metre\n", longer, loudest);
 			return expect(ok && loudest < 100.0, "any mouth, any place shut, any rate: it stays a sound") & expect(longEnough, "no slice is shorter than sound allows");
 		}
 	}
 
 	bool AirTubeTest::run()
 	{
-		bool ok = rings();
+		bool ok = rings(0.0);
+		for (const double length : {0.06, 0.05, 0.03, PARAM_SIZE_MIN})
+			ok &= rings(length);
 		ok &= hollow();
 		ok &= shuts();
 		ok &= hisses();
 		ok &= movesQuietly();
 		ok &= sameBits();
-		ok &= holds();
+		for (const double longer : {1.0, 0.6, 0.3, 0.12, 18.0})
+			ok &= holds(longer);
 		return ok;
 	}
 }

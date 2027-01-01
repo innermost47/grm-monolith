@@ -38,11 +38,14 @@ namespace instrument
 		// Air let go into the room, by the lips or by the nostrils.
 		struct Outlet
 		{
-			double air = 0.0;
-			double release(double flow, double drive, double area, double step, double dt);
+			double air = 0.0, way = 0.0, opposed = 0.0;
+			// What leaves, pushed so. `exact`: how much the room answers within the sample; without it, it adds the way of a sample to the tube.
+			double push(double flow, double drive, double area, double step, double dt, double exact = 0.0);
+			double release(double flow); // and the air of the room, that it moves
 		};
 		double hissing();
 		void beat();
+		void join(double push, const double *before);
 
 		MouthSlices mouth;
 		StillSlices still;

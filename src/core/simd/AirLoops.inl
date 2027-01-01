@@ -14,8 +14,9 @@ void crossMouth(MouthSlices &m, const MouthStep &s)
 		const Four mass = inertia * (a + b), share = root(mean) * thin * thin, shed = shedding * share;
 		const Four still = laminar * larger(a, b) * thin + friction * share, lost = larger(none, jet * (a * a - b * b) * u);
 		const Four drive = Four::load(m.pressure + i - 1) - Four::load(m.pressure + i) + Four::load(m.drive + i);
-		const Four now = (u * mass + drive + shed * lazy) / (mass + still + lost + shed);
+		const Four all = mass + still + lost + shed, now = (u * mass + drive + shed * lazy) / all;
 		now.store(m.flow + i);
+		all.store(m.opposed + i);
 		(lazy + lag * (now - lazy)).store(m.slow + i);
 	}
 }

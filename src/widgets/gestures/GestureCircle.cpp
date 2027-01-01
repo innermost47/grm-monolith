@@ -7,6 +7,7 @@
 #include "models/gestures/LfoParams.hpp"
 #include "models/window/ui.hpp"
 #include "style/BrushStroke.h"
+#include "style/DepthInk.h"
 #include "style/TextWidth.h"
 #include "widgets/gestures/GestureNames.h"
 #include "widgets/gestures/GesturePicker.h"
@@ -239,7 +240,7 @@ void GestureCircle::paintFlow(juce::Graphics &g, const Flow &flow) const
 		const auto wave = static_cast<float>(instrument::GesturePreview::wave(settings.wave, then - std::floor(then)));
 		points.push_back(flow.course[k] + flow.beside[k] * (share * wave));
 	}
-	const float strength = std::abs(share), alpha = heard && strength > 0.001f ? 0.95f : 0.35f;
+	const float strength = std::abs(share), alpha = (heard ? 0.95f : 0.35f) * ui::depthInk(share);
 	g.setGradientFill(juce::ColourGradient(ui::moduleColour(flow.module).withAlpha(alpha), points.front(), ui::moduleColour(flow.route.module).withAlpha(alpha), points.back(), false));
 	g.fillPath(BrushStroke::along(points, 4.0f + (THICK - 4.0f) * strength));
 	g.setColour(ui::moduleInk(flow.route.module).withAlpha(alpha));

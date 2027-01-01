@@ -3,8 +3,8 @@
 #pragma once
 #include "widgets/bodies/BodyMotion.h"
 
-// A module in a round light, which lives with its sound. Its gestures turn around it, each where it stands in its cycle, as large as it
-// reaches.
+// A module in a round light, which lives with its sound. Its gestures turn around it, each where it stands in its cycle, as large and
+// as plain as it reaches: one without depth is not seen.
 class ModuleDisc final : public juce::Component, private FrameClock::Listener
 {
 public:

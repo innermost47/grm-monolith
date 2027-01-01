@@ -110,6 +110,7 @@
 #include "cases/winds/VoiceBodyTest.h"
 #include "cases/winds/VoiceAttackTest.h"
 #include "cases/winds/voice/AirTubeTest.h"
+#include "cases/winds/voice/TractLengthTest.h"
 #include "cases/winds/voice/MouthKeysTest.h"
 #include "cases/winds/voice/MouthTakeTest.h"
 #include "cases/winds/voice/SongDiceTest.h"
@@ -297,6 +298,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<VoiceBodyTest>());
 		runner.add(std::make_unique<VoiceAttackTest>());
 		runner.add(std::make_unique<AirTubeTest>());
+		runner.add(std::make_unique<TractLengthTest>());
 		runner.add(std::make_unique<SaidWordsTest>());
 		runner.add(std::make_unique<ClearWordsTest>());
 		runner.add(std::make_unique<MouthKeysTest>());

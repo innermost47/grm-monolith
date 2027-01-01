@@ -14,6 +14,7 @@ namespace instrument
 		double area[ROOM] = {}, narrow[ROOM] = {};					 // m^2, and one over it
 		double goal[ROOM] = {}, toward[ROOM] = {}, growth[ROOM] = {}; // where the walls are asked to be, what one sample adds to that, how fast they go
 		double pressure[ROOM] = {}, flow[ROOM] = {}, slow[ROOM] = {}; // Pa, m^3/s, and the flow as the slow part of the friction knows it
+		double opposed[ROOM] = {};									 // Pa.s/m^3, all that held a flow back as it crossed
 		double drive[ROOM] = {};									 // Pa, what else pushes there: the noise of a jet
 		double wall[ROOM] = {}, moved[ROOM] = {}, given[ROOM] = {};	 // m/s, m: how the flesh yields; m^3/s, what it takes
 	};
