@@ -70,6 +70,7 @@ target_sources(GrmMonolithTests PRIVATE
     cases/feel/TrackChordsTest.cpp
     cases/sequencer/QuantizeTest.cpp
     cases/rolls/RollsTest.cpp
+    cases/rolls/SequencerOffTest.cpp
     cases/sequencer/StepCurveTest.cpp
     cases/drums/DrumTest.cpp
     cases/drums/JingleTest.cpp

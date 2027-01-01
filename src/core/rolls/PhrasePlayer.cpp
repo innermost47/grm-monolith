@@ -22,6 +22,19 @@ namespace instrument
 			track.keys.lift(t, engine);
 		}
 		track.phrase = playing && data.phrases.moves(track.pattern) ? data.phrases.acquire(track.pattern) : nullptr;
+		track.led = leads(t, engine);
+	}
+
+	// Its curves, its breath and its rests go with its notes: whoever plays the keys of a module that the sequencer leaves alone hears none of them.
+	bool PhrasePlayer::leads(int t, const Engine &engine) const
+	{
+		return data.tracks[static_cast<std::size_t>(t)].running.load() && (!place::isModule(t) || engine.parts().body(t).sequencerEnabled);
+	}
+
+	const Phrase *PhrasePlayer::led(int module) const
+	{
+		const auto &track = tracks[static_cast<std::size_t>(module)];
+		return track.led ? track.phrase : nullptr;
 	}
 
 	bool PhrasePlayer::plays(int t, const Engine &engine) const
@@ -225,20 +238,20 @@ namespace instrument
 	double PhrasePlayer::untilNote(int module) const
 	{
 		const auto &track = tracks[static_cast<std::size_t>(module)];
-		return track.phrase != nullptr && track.phrase->enabled && track.position >= 0.0 && !track.holds() ? track.phrase->untilNote(track.position) : -1.0;
+		return led(module) != nullptr && track.phrase->enabled && track.position >= 0.0 && !track.holds() ? track.phrase->untilNote(track.position) : -1.0;
 	}
 
 	double PhrasePlayer::breathAt(int module) const
 	{
 		const auto &track = tracks[static_cast<std::size_t>(module)];
-		if (track.phrase == nullptr || track.phrase->curve(BREATH_LANE).empty() || inHand(module, BREATH_LANE))
+		if (led(module) == nullptr || track.phrase->curve(BREATH_LANE).empty() || inHand(module, BREATH_LANE))
 			return -1.0;
 		return Phrase::valueAt(track.phrase->curve(BREATH_LANE), std::max(0.0, track.position), false);
 	}
 
 	void PhrasePlayer::gestures(int module, double ppq, GestureFrame &frame) const
 	{
-		const auto *phrase = tracks[static_cast<std::size_t>(module)].phrase;
+		const auto *phrase = led(module);
 		if (phrase == nullptr)
 			return;
 		// Past the end, a phrase that does not loop rests on its last values.

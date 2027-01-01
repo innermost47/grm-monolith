@@ -50,6 +50,7 @@ namespace instrument
 			bool sounding = false;
 			bool flexible = false;
 			bool fresh = false; // it has just come to this pattern
+			bool led = false; // the sequencer plays this module; otherwise nothing of its page reaches the keys
 			HeldStroke held;
 			TrackKeys keys; // in place of the held note, when the notes ring together
 			SungLine line; // or one voice, with its words
@@ -63,6 +64,8 @@ namespace instrument
 		void slide(int track, const PhraseNote *note, bool turned, Engine &engine); // the one voice of a line
 		void readSentence(int track, double position);
 		bool plays(int track, const Engine &engine) const;
+		bool leads(int track, const Engine &engine) const;
+		const Phrase *led(int module) const; // what the sequencer has the module do; nullptr when its switch is off or its track stopped
 		// What sounds there: strikes the open strings on its way, and gives the note of the melody.
 		const PhraseNote *listen(int track, double position, Engine &engine);
 		void take(int track, bool playing, Engine &engine); // the pattern of the cue

@@ -143,6 +143,7 @@
 #include "cases/feel/TrackChordsTest.h"
 #include "cases/sequencer/QuantizeTest.h"
 #include "cases/rolls/RollsTest.h"
+#include "cases/rolls/SequencerOffTest.h"
 #include "cases/sequencer/StepCurveTest.h"
 #include "cases/scenes/SceneSoundTest.h"
 #include "cases/sequencer/PatternInstrumentsTest.h"
@@ -310,6 +311,7 @@ int main(int argc, char **argv)
 		runner.add(std::make_unique<ThroatTest>());
 		runner.add(std::make_unique<VoicePushTest>());
 		runner.add(std::make_unique<BreathCurveTest>());
+		runner.add(std::make_unique<SequencerOffTest>());
 		runner.add(std::make_unique<BreathingTest>());
 		runner.add(std::make_unique<KeyBreathTest>());
 		runner.add(std::make_unique<FingerSlideTest>());
