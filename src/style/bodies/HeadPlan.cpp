@@ -47,7 +47,7 @@ HeadPlan::HeadPlan(const ui::BodyPose &shown) : pose(shown)
 		wide[i] = scale * 2.0 * std::sqrt(air.area[i] / juce::MathConstants<double>::pi);
 	const auto lips = static_cast<float>(air.area[instrument::AIRWAY_SECTIONS - 1]);
 	gap = static_cast<float>(scale) * lips / LIP_WIDTH;
-	round = 10.0f * juce::jlimit(0.0f, 1.0f, 1.0f - o[3] / 0.45f);
+	round = static_cast<float>(scale * anatomy::LIPS_PUSHED * instrument::Mouth::pouting(g).push);
 	jaw = 6.0f + 26.0f * o[0];
 	folds = 352.0f - 13.0f * (2.0f * o[4] - 1.0f);
 	hump = 1.0f - static_cast<float>(anatomy::TONGUE.at(o[1]) / anatomy::LIP_PLACE);

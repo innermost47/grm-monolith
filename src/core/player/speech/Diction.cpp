@@ -23,6 +23,10 @@ namespace instrument
 		constexpr double FLOW_SLOW = 3.0, TONGUE_SLOW = 6.0;
 		constexpr double PLAIN_GAP = 4e-5; // m
 		constexpr double HISSING = 700.0;  // Pa behind an s
+		// Of what the breath beats: how far past what faces it, pressed for a roll, or hardly for an r of the throat, which claps once or twice; and how
+		// wide the mouth stays around it (estimates).
+		constexpr double CLOSE_REST = -7e-4, LOOSE_REST = -4e-4, BEATING_ROOM = 0.6; // m, m, cm^2
+		constexpr double THERE = 0.85;											// of the way: near enough for the breath to take it
 		constexpr double LEAST = 1e-3;	   // a stroke that has not begun
 
 		int msOf(double seconds) { return static_cast<int>(std::lround(1000.0 * std::min(seconds, 1e6))); }
@@ -73,12 +77,23 @@ namespace instrument
 		stale = true;
 	}
 
-	void Diction::hold(const MouthGesture &organs)
+	void Diction::hold(const MouthGesture &organs, double opens)
 	{
-		if (organs.jaw != knobs.jaw || organs.tongue != knobs.tongue || organs.height != knobs.height || organs.lips != knobs.lips || organs.larynx != knobs.larynx
+		if (opens != opened || organs.jaw != knobs.jaw || organs.tongue != knobs.tongue || organs.height != knobs.height || organs.lips != knobs.lips || organs.larynx != knobs.larynx
 			|| organs.velum != knobs.velum)
 			stale = true;
 		knobs = organs;
+		opened = opens;
+	}
+
+	const SpokenSound *Diction::beating(int with) const
+	{
+		constexpr int AROUND = 60; // ms: it is still on its way there, or back
+		for (int i = 0; i < count; ++i)
+			if (const int sound = lines[i].sound.sound; sound >= 0 && lines[i].from - AROUND <= clock && clock < lines[i].to + AROUND)
+				if (const auto &s = SpokenSounds::at(sound); s.beats > 0.0 && s.with == with)
+					return &s;
+		return nullptr;
 	}
 
 	const Diction::Line *Diction::lineAt(int ms) const
@@ -139,6 +154,7 @@ namespace instrument
 			}
 			goal[4] = std::clamp(there[4] + knobs.larynx - MouthGesture{}.larynx, 0.0, 1.0);
 		}
+		goal[0] = std::clamp(goal[0] + opened, 0.0, 1.0);
 		goal[3] = std::clamp(goal[3], 0.02, 1.0);
 		constexpr double GROWS[] = {0.45, 1.0, 0.4};
 		for (int q = 0; q < SpokenSound::ORGANS; ++q)
@@ -310,6 +326,7 @@ namespace instrument
 
 		const auto *line = lineAt(clock);
 		const SpokenSound *said = line && line->sound.sound >= 0 && !SpokenSounds::at(line->sound.sound).vowel ? &SpokenSounds::at(line->sound.sound) : nullptr;
+		order.flutter.near = 0.0;
 		const double top = tongue.next(order.organs.tongue, TONGUE_SLOW);
 		for (int with = 0; with < SHUTTERS; ++with)
 		{
@@ -319,9 +336,12 @@ namespace instrument
 			stroke.width = std::max(0.0, go(shape[with][3]));
 			if (with == ShutBack && place < 31.0) // the back of a tongue shuts where the tongue is
 				place += 25.5 + 5.0 * std::clamp((top - 0.25) / 0.55, 0.0, 1.0) - 27.0;
-			if (said && said->with == with && said->beats > 0.0)
-				amount *= 0.55 + 0.45 * std::cos(2.0 * PI * said->beats * 0.001 * (clock - line->from));
 			const auto [slice, larger] = people::sliceOf(who, place);
+			if (const auto *loose = beating(with); loose != nullptr && amount > 0.0)
+			{
+				order.flutter = {slice, std::min(1.0, amount / THERE), loose->beats, loose->area > 0.0 ? LOOSE_REST : CLOSE_REST, 1.0 / larger};
+				stroke.width = std::max(stroke.width, widthOf(BEATING_ROOM * (who == 0 ? 1.0 : 0.8)));
+			}
 			stroke.place = slice;
 			stroke.behind = behind * larger;
 			stroke.ahead = ahead * larger;

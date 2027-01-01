@@ -15,5 +15,8 @@ namespace instrument
 		double fade = vocal::USUAL_FADE; // s, for the voice to die away
 		double belly = 0.0; // 0 to 1, how hard it pushes as a note begins
 		bool wheelBlows = false; // the modulation wheel pushes the breath, instead of bending the note to and fro
+		bool wheelStirs = false; // or it stirs the singer
+		double feeling = 0.35;	 // 0 to 1, from calm to fury: see Feeling
+		double phrasing = 0.0;	 // 0 to 1, how much they shape the line by themselves: see Phrasing
 	};
 }

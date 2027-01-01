@@ -19,7 +19,7 @@ namespace instrument
 		vibratoCents = depth;
 		drifting = drifts;
 		offset = vocal::DRIFT_SINGER_OFFSET * singer;
-		seconds = began = swing = 0.0;
+		seconds = began = swung = 0.0;
 		target = std::log2(hz);
 		current = target - vocal::SCOOP_CENTS / CENTS_PER_OCTAVE;
 		countdown = 0;
@@ -46,8 +46,8 @@ namespace instrument
 			drift += std::sin(2.0 * PI * rate * (seconds + offset));
 		const double settled = std::clamp((seconds - began - vocal::VIBRATO_DELAY_SECONDS) / vocal::VIBRATO_GROWTH_SECONDS, 0.0, 1.0);
 		const double wanted = settled * vibratoCents;
-		swing = wanted > swing ? wanted : wanted + (swing - wanted) * slideKeep; // it goes out with the slide
-		const double cents = swing * std::sin(2.0 * PI * vibratoRate * (seconds + offset));
+		swung = wanted > swung ? wanted : wanted + (swung - wanted) * slideKeep; // it goes out with the slide
+		const double cents = swung * std::sin(2.0 * PI * vibratoRate * (seconds + offset));
 		hertz = std::exp2(current + cents / CENTS_PER_OCTAVE) * (1.0 + vocal::DRIFT_DEPTH * drifting * drift);
 	}
 

@@ -12,5 +12,6 @@ namespace instrument
 		std::string label;
 		std::string meaning;
 		bool heard = true;
+		std::string why = {}; // it is not, though another choice nearby would hear it: then it stays in sight, and says this. Heard, when it is
 	};
 }

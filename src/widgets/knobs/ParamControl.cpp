@@ -60,6 +60,13 @@ void ParamControl::setView(const instrument::ControlView &view)
 {
 	setCaption(view.label);
 	setEnabled(view.heard);
+	auto *tip = dynamic_cast<juce::SettableTooltipClient *>(touchedPart);
+	if (tip == nullptr || (!reasoned && view.why.empty()))
+		return;
+	if (!reasoned)
+		ownTip = tip->getTooltip();
+	reasoned = !view.why.empty();
+	tip->setTooltip(reasoned ? juce::String(view.why) : ownTip);
 }
 
 ParamControl::Midi ParamControl::midiState() const

@@ -5,6 +5,8 @@
 #include <cmath>
 #include <utility>
 #include "core/player/BreathConstants.hpp"
+#include "core/player/speech/Feeling.h"
+#include "core/player/speech/Phrasing.h"
 #include "core/player/Physiques.hpp"
 #include "core/player/voice/VocalAnatomy.hpp"
 #include "core/player/voice/SingerAirways.h"
@@ -196,8 +198,15 @@ namespace instrument
 			singers[v].lean(punch);
 			if (plan.style == vocal::Words)
 			{
-				mouth.says().hold(c.organs);
-				singers[v].say(mouth, {stretched[v], gap / (smaller * vocal::GAP_EASY), plan.leak, large, 0.0, squeeze.rate, squeeze.apart * smaller}, effort, c.tractLength);
+				const auto felt = Feeling::of(plan.feeling);
+				const double ending = plan.phrasing * Phrasing::ending(c.bars), last = std::exp2(Phrasing::OPENS * ending);
+				auto organs = c.organs;
+				organs.larynx = std::clamp(organs.larynx + felt.larynx, 0.0, 1.0);
+				pitch[v].swing(felt.vibrato * vibrato());
+				mouth.says().hold(organs, felt.jaw);
+				singers[v].lean(punch + plan.phrasing * Phrasing::hand(c.bars));
+				singers[v].say(mouth, {stretched[v], std::pow(gap / (smaller * vocal::GAP_EASY), vocal::GAP_PARTS) * felt.gap * last, plan.leak + felt.leak, large, felt.unlike, squeeze.rate, squeeze.apart * smaller, felt.rim, felt.rimmed * smaller},
+					(effort + std::max(0.0, loud - effort) * felt.effort) * felt.breath * (1.0 - Phrasing::FALLS * ending), c.tractLength);
 				continue;
 			}
 			singers[v].shape(c.mouth, c.velum);

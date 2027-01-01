@@ -27,12 +27,12 @@ namespace instrument
 		constexpr MouthBuild WOMAN{WOMAN_EPILARYNX, WOMAN_PHARYNX, WOMAN_MOUTH, WOMAN_AREA};
 
 		// Each region of the man's airway takes the length of theirs.
-		AirwayShape built(const AirwayShape &man, const MouthBuild &theirs)
+		AirwayShape built(const AirwayShape &man, const MouthBuild &theirs, double pushed)
 		{
-			const double pharynx = man.step * AIRWAY_SECTIONS - EPILARYNX - MOUTH;
+			const double mouth = MOUTH + pushed, pharynx = man.step * AIRWAY_SECTIONS - EPILARYNX - mouth;
 			const double throat = EPILARYNX * theirs.larynx, neck = pharynx * theirs.throat;
 			AirwayShape other;
-			other.step = (throat + neck + MOUTH * theirs.mouth) / AIRWAY_SECTIONS;
+			other.step = (throat + neck + mouth * theirs.mouth) / AIRWAY_SECTIONS;
 			for (int i = 0; i < AIRWAY_SECTIONS; ++i)
 			{
 				const double x = (i + 0.5) * other.step;
@@ -97,18 +97,28 @@ namespace instrument
 		}
 
 		AirwayShape shape;
-		const double throat = VELUM_PLACE * SECTION, step = (AIRWAY_LENGTH + sunk) / AIRWAY_SECTIONS;
+		const double throat = VELUM_PLACE * SECTION, pushed = LIPS_PUSHED * g.push, step = (AIRWAY_LENGTH + sunk + pushed) / AIRWAY_SECTIONS;
+		const double lipped = sunk + LIP_PLACE * SECTION, lipLength = (AIRWAY_SECTIONS - LIP_PLACE) * SECTION; // where they begin, what they are long at rest
 		shape.step = 0.01 * step;
 		shape.velum = 0.01 * (throat + sunk);
 		for (int i = 0; i < AIRWAY_SECTIONS; ++i)
 		{
 			const double x = (i + 0.5) * step;
-			shape.area[i] = areaOf(interpolated(width, x < throat + sunk ? x / (throat + sunk) * VELUM_PLACE : (x - sunk) / SECTION));
+			shape.area[i] = areaOf(interpolated(width, x < throat + sunk ? x / (throat + sunk) * VELUM_PLACE : x < lipped ? (x - sunk) / SECTION
+				: LIP_PLACE + (x - lipped) / (lipLength + pushed) * (AIRWAY_SECTIONS - LIP_PLACE)));
 		}
 		if (g.ring > 0.0)
 			narrow(shape, std::pow(NARROWEST_TUBE, g.ring));
 		const bool man = build.larynx == 1.0 && build.throat == 1.0 && build.mouth == 1.0 && build.area == 1.0;
-		return man ? shape : built(shape, build);
+		return man ? shape : built(shape, build, 0.01 * pushed);
+	}
+
+	MouthGesture Mouth::pouting(const MouthGesture &g)
+	{
+		auto out = g;
+		out.push = std::clamp((LIPS_ROUND - g.lips) / (LIPS_ROUND - LIPS_PURSED), 0.0, 1.0);
+		out.larynx += out.push * LIPS_PUSHED / (LARYNX.from - LARYNX.to);
+		return out;
 	}
 
 	AirwayShape Mouth::blowing(int person, const MouthGesture &g)

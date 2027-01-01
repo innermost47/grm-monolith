@@ -21,6 +21,7 @@ namespace instrument
 		auto wide = anatomy::WIDE_OPEN;
 		wide.velum = g.velum;
 		wide.ring = g.ring;
+		wide.push = g.push;
 		wide.tongue = g.tongue + TONGUE * (wide.tongue - g.tongue);
 		wide.lips = g.lips + LIPS * (wide.lips - g.lips);
 		if (count++ % EVERY == 0)

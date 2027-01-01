@@ -19,6 +19,7 @@ namespace instrument
 		constexpr int LIPS = MouthSlices::COUNT, NOSTRILS = StillSlices::COUNT, FIRST_NARROWING = 10; // the tube over the folds is always narrow
 
 		constexpr double WALL = 1e30; // as heavy: it does not move
+		constexpr double LEANS = 0.02; // how softly what beats leaves the walls around it, of both their areas (estimate)
 		constexpr double VELAR_LENGTH = anatomy::VELAR_LENGTH, ALONG[] = {0.5, 0.3, 0.2};
 		double friction(double hz) { return HEAT * std::sqrt(PI * hz * AIR * AIR_VISCOSITY); }
 		const double LOW_FRICTION = 2.0 * std::sqrt(PI) * friction(LOW), HIGH_FRICTION = 2.0 * std::sqrt(PI) * friction(HIGH) - LOW_FRICTION; // over a length and the root of a width
@@ -51,6 +52,7 @@ namespace instrument
 		fresh = true;
 		out = hushed = heaped = answer = 0.0;
 		sliding = 0;
+		loose.start();
 		hiss.reset();
 		sniff.reset();
 
@@ -168,6 +170,34 @@ namespace instrument
 		return rest * hushed;
 	}
 
+	void AirTube::flutter(const MouthFlutter &asked)
+	{
+		if (const int at = static_cast<int>(asked.place); !loose.moves())
+			around = {Flesh{mouth.area[at], mouth.growth[at]}, Flesh{mouth.area[at + 1], mouth.growth[at + 1]}};
+		loose.hold(asked);
+	}
+
+	// What the breath beats is narrower than the mouth around it, by itself.
+	void AirTube::beat()
+	{
+		const int at = loose.slice();
+		const double left = std::max(SHUT, loose.next(mouth.pressure[at - 2], mouth.pressure[at + 2], dt));
+		const double near = loose.holds(), share = near * near * (3.0 - 2.0 * near);
+		for (int i = at; i <= at + 1; ++i)
+		{
+			auto &own = around[static_cast<std::size_t>(i - at)];
+			own.growth += dt / FLESH * ((mouth.goal[i] - own.area) / FLESH - own.growth);
+			own.area = std::max(SHUT, own.area + own.growth * dt);
+			// The narrower of the two, and flesh that leans on flesh never meets it at once.
+			const double before = mouth.area[i] - mouth.growth[i] * dt, walls = own.area, apart = left - walls;
+			const double between = 0.5 * (left + walls - std::sqrt(apart * apart + 4.0 * LEANS * left * walls));
+			const double now = std::max(SHUT, walls + share * (between - walls));
+			mouth.growth[i] = (now - before) / dt;
+			mouth.area[i] = now;
+			mouth.narrow[i] = 1.0 / now;
+		}
+	}
+
 	double AirTube::next(double glottis)
 	{
 		mouth.flow[0] = glottis + pushes.now;
@@ -210,6 +240,8 @@ namespace instrument
 		if (pockets >= 0)
 			mouth.pressure[pockets] -= push * mouth.narrow[pockets] * still.flow[StillSlices::POCKETS];
 		kernels.fillStill(still, dt);
+		if (loose.moves())
+			beat();
 		heaped = sums.growth / sums.area; // flesh is water: what it takes here, it leaves elsewhere
 		answer = push * mouth.narrow[0];
 		// What leaves, by the lips, the nostrils, or the skin the air pushes out.

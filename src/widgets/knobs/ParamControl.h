@@ -17,6 +17,7 @@ public:
 	const juce::String &getCaption() const { return caption; }
 	// What the knob means for its body and exciter (ModuleControls).
 	void setView(const instrument::ControlView &view);
+	bool isInSight() const { return isEnabled() || reasoned; } // a knob that nothing hears stays there if it can say why
 
 	void paint(juce::Graphics &g) override;
 	void mouseDown(const juce::MouseEvent &e) override;
@@ -44,7 +45,8 @@ protected:
 private:
 	enum class Midi { None, Mapped, Waiting, WaitingDark };
 	Midi midiState() const;
-	juce::String id, caption;
+	juce::String id, caption, ownTip;
+	bool reasoned = false; // the tooltip says what the knob acts on here
 	const int index; // in the registry
 	Midi midi = Midi::None;
 	int controller = -1;

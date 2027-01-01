@@ -32,7 +32,10 @@ namespace instrument::anatomy
 	constexpr Travel TONGUE{14.0, 36.0};	  // sections, of its top
 	constexpr Travel TONGUE_HEIGHT{0.0, 4.0}; // cm
 	constexpr Travel LIPS{-0.3, 2.1};		  // cm, the jaw shut
-	constexpr Travel LARYNX{2.5, -2.0};		  // cm sunk; the lips' own forward push is counted there
+	constexpr Travel LARYNX{2.5, -2.0};		  // cm sunk; the lips' own forward push is counted there, unless they are asked for it
+	// Lips that round come forward, by about 3 mm from the i to the u of eight people, while their larynx goes down by as much (Hoole & Kroos, "Control of
+	// larynx height in vowel production", ICSLP 1998, and its poster): the ring of muscle that purses them is the one that pushes them out.
+	constexpr double LIPS_PUSHED = 0.35, LIPS_ROUND = 0.46, LIPS_PURSED = 0.2; // cm, as far as they go; below what opening they begin, and arrive (estimates)
 
 	// Where he puts his organs on each vowel.
 	constexpr MouthGesture VOWEL_GESTURES[VOWELS] = {

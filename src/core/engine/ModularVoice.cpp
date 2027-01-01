@@ -254,6 +254,8 @@ namespace instrument
 		c.velocity = strength;
 		c.sureness = players[i].held();
 		c.vocal = p.vocal;
+		if (p.vocal.wheelStirs)
+			c.vocal.feeling += (1.0 - c.vocal.feeling) * handsNow[static_cast<std::size_t>(i)].vibrato;
 		c.breathing = p.breathing;
 		c.singer = p.singer;
 		c.drivenByFlow = VocalTractTopology::sung(p);
@@ -1134,7 +1136,7 @@ namespace instrument
 		const bool ownHand = p.keytrack && p.geom == GEOM_STRING && (courses::pulledLayout(p.stringSet) || courses::pressedLayout(p.stringSet));
 		const auto &now = handsNow[static_cast<std::size_t>(i)];
 		const bool blown = Flutes::is(p) || Reeds::is(p), lips = p.exciter == ExciterLips;
-		const bool ownWheel = (blown && (p.blow.wheelBlows || p.blow.wheelFrees)) || (lips && p.lips.wheel != lipwheels::Vibrato) || (SungBreath::is(p) && p.vocal.wheelBlows);
+		const bool ownWheel = (blown && (p.blow.wheelBlows || p.blow.wheelFrees)) || (lips && p.lips.wheel != lipwheels::Vibrato) || (SungBreath::is(p) && (p.vocal.wheelBlows || p.vocal.wheelStirs));
 		return (ownHand || (blown && p.blow.wheelOpens) || (lips && p.lips.wheelTightens) ? 0.0 : now.wheel * p.bendRange) + (ownWheel ? 0.0 : hands[static_cast<std::size_t>(i)].vibrato) * wheels::VIBRATO_SEMITONES * std::sin(2.0 * PI * vibratoPhase);
 	}
 

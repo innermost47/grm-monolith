@@ -15,13 +15,11 @@ namespace instrument
 	namespace
 	{
 		using namespace throat;
-		// Of a spring: how hard an edge is to the other. Soft, they sink into each other and stay shut longer. Three times a spring (Story & Titze
-		// 1995) left the second harmonic 6 dB under that of people who speak; here it is near theirs, and the voice starts again after every consonant.
-		constexpr double SOFT_CONTACT = 1.5;
-		// Whoever speaks leaves the thyroarytenoid loose on low notes: soft and low, it gives way with the pitch (Titze, Luschei & Hirano, J. Voice 3,
-		// 1989; how much, an estimate). As firm as in a full chest voice, two ways of beating lie there side by side, and after a consonant the folds
-		// fall into the dull one, or take half a second to beat again.
-		constexpr double SPOKEN_BODY = 0.12;
+		// The flesh of whoever says words, one and the same for a man, a woman and a child, on every note. The layers and the muscle of Titze & Story
+		// (2002) let the folds come back no faster than they part, and the voice stayed behind the teeth; these swing wider and shut at a stroke, as
+		// those of people who speak do. Thin, soft layers on a muscle left loose (Titze, Luschei & Hirano, J. Voice 3, 1989), edges that sink into each
+		// other: estimates, found by looking for the flow that people were measured to have.
+		constexpr FoldTissue SPOKEN{321.0, 584.0, 0.02, 0.182, 0.746, 0.423, 0.061, 0.55, 0.052, 1.28};
 		// A voice that is pushed off its note comes back a tenth of a second later, and not all the way (Burnett et al., JASA 103, 1998): slower
 		// than this ear is a singer's.
 		constexpr double EAR_ATTACK = 0.25, EAR = 0.045;
@@ -83,11 +81,7 @@ namespace instrument
 	{
 		const auto &body = physique::PEOPLE[who];
 		if (hold.hz != held.hz || hold.size != held.size)
-		{
-			auto pulled = FoldMuscles::reach(body.folds.times(hold.size), hold.hz, SPOKEN_BODY);
-			pulled.contact = SOFT_CONTACT;
-			folds.hold(pulled);
-		}
+			folds.hold(FoldMuscles::reach(body.folds.times(hold.size), hold.hz, SPOKEN));
 		folds.untwin(hold.unlike);
 		ventricular.draw(hold.squeeze > 0.0, hold.squeezed, APART);
 		if (hold.squeeze > 0.0)

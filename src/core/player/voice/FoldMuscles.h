@@ -3,6 +3,7 @@
 #pragma once
 #include "models/winds/FoldAnatomy.hpp"
 #include "models/winds/FoldMechanics.hpp"
+#include "models/winds/FoldTissue.hpp"
 
 namespace instrument
 {
@@ -11,11 +12,9 @@ namespace instrument
 	class FoldMuscles
 	{
 	public:
-		static FoldMechanics hold(const FoldAnatomy &folds, double thyroarytenoid, double cricothyroid);
+		static FoldMechanics hold(const FoldAnatomy &folds, double thyroarytenoid, double cricothyroid, const FoldTissue &tissue = {});
 		// The balance a singer finds for a pitch: the cricothyroid rises with it as the body relaxes.
-		// `relaxed` is the thyroarytenoid on the lowest notes, 0 to 1.
-		static constexpr double CHEST = 0.35; // of a full chest voice (estimate)
-		static FoldMechanics reach(const FoldAnatomy &folds, double hz, double relaxed = CHEST);
+		static FoldMechanics reach(const FoldAnatomy &folds, double hz, const FoldTissue &tissue = {});
 		// The ventricular folds: no muscle of their own to speak of, a soft cushion as heavy as it is large. The squeeze
 		// of the larynx gives them the frequency.
 		// Any soft cushion that rings there, lips too: `lower` is the share of its first half, and `link` ties the two, over

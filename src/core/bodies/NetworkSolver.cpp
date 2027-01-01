@@ -20,6 +20,7 @@
 #include "core/tuning/TemperamentConstants.hpp"
 #include "core/midi/TouchConstants.hpp"
 #include "core/midi/WheelConstants.hpp"
+#include "core/player/speech/Feeling.h"
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -122,7 +123,11 @@ namespace instrument
 			m.vocal.folds = std::clamp(static_cast<double>(s.get(p + vocal::FOLDS_ID, 1.0f)), vocal::SMALLEST_FOLDS, vocal::LARGEST_FOLDS);
 			m.vocal.fade = s.get(p + vocal::FADE_ID, static_cast<float>(1e3 * vocal::USUAL_FADE)) / 1e3;
 			m.vocal.belly = s.get(p + vocal::BELLY_ID, 0.0f) / 100.0;
-			m.vocal.wheelBlows = s.get(p + vocal::WHEEL_ID, 0.0f) >= 0.5f;
+			const int wheel = static_cast<int>(s.get(p + vocal::WHEEL_ID, 0.0f));
+			m.vocal.wheelBlows = wheel == vocal::WheelBreath;
+			m.vocal.wheelStirs = wheel == vocal::WheelFeeling && m.vocal.style == vocal::Words;
+			m.vocal.feeling = s.get(p + vocal::FEELING_ID, static_cast<float>(100.0 * Feeling::PLAIN)) / 100.0;
+			m.vocal.phrasing = s.get(p + vocal::PHRASING_ID, 0.0f) / 100.0;
 			m.harmonic = s[p + vocal::HARMONIC_ID];
 			m.singer = static_cast<int>(s.get(p + vocal::SINGER_ID, SingerMan));
 			m.breathing = static_cast<Breathing>(std::clamp(static_cast<int>(s.get(p + breath::PARAMETER, 0.0f)), 0, BREATHING_COUNT - 1));

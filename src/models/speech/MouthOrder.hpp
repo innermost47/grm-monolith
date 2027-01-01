@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include <array>
+#include "models/speech/MouthFlutter.hpp"
 #include "models/speech/SpokenSound.hpp"
 #include "models/winds/MouthGesture.hpp"
 
@@ -15,6 +16,7 @@ namespace instrument
 	{
 		MouthGesture organs;
 		std::array<MouthStroke, SHUTTERS> strokes{};
+		MouthFlutter flutter;  // what the breath may beat meanwhile
 		double gap = 0.0;	   // m, half of what the cartilages leave behind the folds
 		double jet = 0.0;	   // cm^2, of a narrowing that hisses without voice; none: 0
 		double obstacle = 1.0; // how much louder a jet is there than a free one

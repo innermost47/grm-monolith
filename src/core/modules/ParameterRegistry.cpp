@@ -28,6 +28,7 @@
 #include "core/tuning/TemperamentConstants.hpp"
 #include "core/tuning/Tuning.h"
 #include "core/midi/TouchConstants.hpp"
+#include "core/player/speech/Feeling.h"
 #include "core/midi/WheelConstants.hpp"
 #include <algorithm>
 #include <iterator>
@@ -306,6 +307,17 @@ namespace instrument
 				p.push_back(ParamDef::Bool(prefix + vocal::WORD_KEYS_ID, "Word Keys", false));
 				p.push_back(ParamDef::Bool(prefix + vocal::TIED_KEYS_ID, "Tied Keys Hold the Vowel", true));
 				p.push_back(ParamDef::Bool(prefix + vocal::REST_LINE_ID, "Rest Begins the Next Line", true));
+			}
+		}
+
+		// What the singer feels, and how much they shape a line by themselves.
+		void addVoiceFeeling(std::vector<ParamDef> &p)
+		{
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Float(prefix + vocal::FEELING_ID, "Feeling", 0.0f, 100.0f, toFloat(100.0 * Feeling::PLAIN), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::PHRASING_ID, "Phrasing", 0.0f, 100.0f, 0.0f, "%"));
 			}
 		}
 
@@ -831,6 +843,7 @@ namespace instrument
 			addHesitation(p);
 			addMouthKeys(p);
 			addWordKeys(p);
+			addVoiceFeeling(p);
 			return p;
 		}();
 

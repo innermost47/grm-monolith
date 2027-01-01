@@ -24,7 +24,9 @@ namespace grmtest
 		constexpr double RATE = WordSinger::RATE;
 		constexpr const char *PEOPLE[] = {"man", "woman", "child"};
 		constexpr int NOTES[] = {50, 62, 67};
-		constexpr double LOUDER = 6.0;		 // dB, at most between this style and the others: they are the same people
+		// dB, at most between this style and a solo voice: they are the same people. Louder than weaker, since the folds of whoever says words shut
+		// faster (Throat::SPOKEN): that alone gives 4 to 5 dB more on the same breath, to a child as to a man.
+		constexpr double LOUDER = 11.0, SOFTER = 6.0;
 		constexpr double IN_TUNE = 25.0;	 // cents, on a held note, vibrato aside
 		constexpr double LATE = 0.004;		 // s, from a beat to its vowel: the clock of the mouth ticks each millisecond, the hand each 32 samples
 		constexpr double WEAKER = 6.0;		 // dB, how much less than usual the vowel may be 0.2 s after a consonant
@@ -44,7 +46,7 @@ namespace grmtest
 			constexpr int LOOKS = 9;
 			for (int i = 0; i < LOOKS; ++i)
 				off += 1200.0 * std::log2(PitchDetector::detect(words.part(0.75 + 0.02 * i, 0.81 + 0.02 * i), RATE, hz) / hz) / LOOKS;
-			const bool ok = std::abs(louder) < LOUDER && std::abs(off) < IN_TUNE;
+			const bool ok = louder < LOUDER && louder > -SOFTER && std::abs(off) < IN_TUNE;
 			std::printf("  %-5s a held note: %+.1f dB against a solo voice, %+.0f cents%s\n", PEOPLE[who], louder, off, ok ? "" : "  FAR");
 			return ok;
 		}

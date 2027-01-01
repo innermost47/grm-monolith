@@ -17,6 +17,8 @@ namespace instrument
 		static AirwayShape blowing(int person, const MouthGesture &gesture);
 		static AirwayShape nose(int person, double narrowed = 1.0);
 		static AirwayPockets pockets(int person, const MouthBuild &build); // beside their larynx
+		// The same mouth, whose rounded lips come forward by themselves, and whose larynx is no longer asked to do it for them.
+		static MouthGesture pouting(const MouthGesture &gesture);
 		static double velarOpening(int person, const MouthGesture &gesture); // m^2
 		// The gesture of a vowel or between two, 0..1 from a to u: how the sounds saved with a vowel knob are read.
 		static MouthGesture vowel(double place);

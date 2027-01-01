@@ -27,7 +27,7 @@ namespace instrument
 		double now() const { return apart; }
 
 	private:
-		static constexpr double BEATING = 0.005; // of the length, how far folds swing once the voice runs
+		static constexpr double BEATING = 0.02; // of the length, how far folds swing once the voice runs for good: less, and a soft note comes and goes (estimate)
 		static constexpr double MEMORY = 0.03, GRIPS = 0.02, LETS_GO = 1.0; // s
 		double top = 0.0, bottom = 0.0, apart = 1.0;
 		bool fresh = true;

@@ -56,7 +56,7 @@ namespace instrument
 		nerveStep = (nerves.pitch() - nerve) / (0.001 * rate);
 		order = &diction.next({held.gap, pushed, held.leak, physique::PEOPLE[who].folds.length * held.size});
 		const auto &build = people::BUILDS[who];
-		opened = opener.open(build, order->organs, held.hz * length);
+		opened = opener.open(build, Mouth::pouting(order->organs), held.hz * length);
 		auto mouth = Mouth::airway(build, opened);
 		mouth.step *= length;
 		mouth.velum *= length;
@@ -67,6 +67,7 @@ namespace instrument
 				front = std::max(front, s.amount);
 		MouthStrokes::put(mouth, order->strokes);
 		air.shape(mouth, Mouth::velarOpening(who, opened), 1.0 + (order->obstacle - 1.0) * (1.0 - front * (1.0 - Teeth::struck(opened.jaw))), order->piston);
+		air.flutter(order->flutter);
 		auto hold = held;
 		hold.gap = order->gap * std::clamp(nerves.grip(), 0.5, 1.5);
 		hold.unlike += nerves.unlike();

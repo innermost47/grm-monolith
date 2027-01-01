@@ -18,7 +18,8 @@ namespace instrument
 		void end(double seconds);			// nothing more after that: what was to come is forgotten, what sounds then stops there
 		void clear() { end(now()); }
 		// How the player holds the mouth: where a vowel without a name stands. The height of the larynx, the soft palate and the ring of the tube are theirs whatever is said.
-		void hold(const MouthGesture &organs);
+		// `opens`: how much further than its vowel the jaw goes, of its travel.
+		void hold(const MouthGesture &organs, double opens = 0.0);
 		double now() const { return 0.001 * clock; } // s, since start()
 		const MouthOrder &next(const GlottisNow &glottis); // the order of the coming millisecond
 		bool speaks() const; // something is said now, or about to be
@@ -39,11 +40,13 @@ namespace instrument
 		void claimStroke(const Line &line, int with);
 		double gapAt(int ms, const GlottisNow &glottis) const;
 		const Line *lineAt(int ms) const;
+		const SpokenSound *beating(int with) const; // the sound now near whose shutter the breath beats
 
 		int who = 0, count = 0, clock = 0, planned = 0, plannedFrom = 0;
 		bool fresh = true, stale = true;
 		Line lines[MOST_SOUNDS];
 		MouthGesture knobs;
+		double opened = 0.0;
 		OrganNetwork *network = nullptr; // used again for each group of organs
 		// The way ahead, and what was done just before.
 		struct Way { double at[HOP] = {}; OrganNetwork::Past past; };

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <array>
+#include "core/player/voice/Flutter.h"
 #include "core/player/voice/Turbulence.h"
 #include "models/winds/AirSlices.hpp"
 
@@ -12,11 +14,12 @@ namespace instrument
 	class AirTube
 	{
 	public:
-		explicit AirTube(unsigned seed) : hiss(seed), sniff(seed + 1) {}
+		explicit AirTube(unsigned seed) : hiss(seed), sniff(seed + 1), loose(seed + 2) {}
 		void start(int person, const AirwayPockets &beside, double sampleRate);
 		// Where the walls go, once a millisecond; `velum` in m^2; `obstacle` is how much louder a jet is there than a free one;
 		// `piston` the flow a moving larynx pushes (m^3/s).
 		void shape(const AirwayShape &mouth, double velum, double obstacle, double piston);
+		void flutter(const MouthFlutter &asked); // as often, after the walls
 		double above() const; // Pa over the glottis, for no flow out of it
 		double impedance() const { return answer; }
 		double next(double glottis); // m^3/s in; Pa, a metre away, out
@@ -39,6 +42,7 @@ namespace instrument
 			double release(double flow, double drive, double area, double step, double dt);
 		};
 		double hissing();
+		void beat();
 
 		MouthSlices mouth;
 		StillSlices still;
@@ -49,5 +53,8 @@ namespace instrument
 		int sliding = 0, narrowest = 30, softPalate = 22, struck = 0, pockets = 0;
 		bool fresh = true;
 		Turbulence hiss, sniff;
+		struct Flesh { double area = 1e-4, growth = 0.0; }; // of the mouth, m^2, m^2/s
+		std::array<Flesh, 2> around;						 // what beats, as it would be without it
+		Flutter loose;
 	};
 }

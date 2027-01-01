@@ -11,7 +11,6 @@ namespace instrument
 {
 	namespace
 	{
-		constexpr double BODY_DAMPING = 0.1; // of critical
 		constexpr int SLICES = FoldSlices::COUNT;
 		constexpr double EACH = 1.0 / SLICES, STRING = SLICES / (PI * PI); // of a spring that stands for a whole string, between two slices
 	}
@@ -42,7 +41,7 @@ namespace instrument
 		};
 		lower = layer(held.lowerMass, held.lowerSpring, held.lowerString, held.lowerDamping, held.lowerHeight);
 		upper = layer(held.upperMass, held.upperSpring, held.upperString, held.upperDamping, held.height - held.lowerHeight);
-		body = layer(held.bodyMass, held.bodySpring, held.bodyString, BODY_DAMPING, 0.0);
+		body = layer(held.bodyMass, held.bodySpring, held.bodyString, held.bodyDamping, 0.0);
 	}
 
 	// Half of what lies between the two edges at each slice: fixed in front and at the cartilages.

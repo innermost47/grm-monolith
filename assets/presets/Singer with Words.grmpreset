@@ -22,10 +22,12 @@
   <PARAM id="m1_voice_air" value="2.0"/>
   <PARAM id="m1_voice_belly" value="35.0"/>
   <PARAM id="m1_voice_fade" value="120.0"/>
+  <PARAM id="m1_voice_feeling" value="15.0"/>
+  <PARAM id="m1_voice_phrasing" value="50.0"/>
   <PARAM id="m1_voice_ring" value="25.0"/>
   <PARAM id="m1_voice_singer" value="1.0"/>
   <PARAM id="m1_voice_style" value="4.0"/>
-  <PARAM id="m1_voice_wheel" value="1.0"/>
+  <PARAM id="m1_voice_wheel" value="2.0"/>
   <PARAM id="m1_voicing" value="2.0"/>
   <PARAM id="m2_geom" value="0.0"/>
   <PARAM id="m3_geom" value="0.0"/>

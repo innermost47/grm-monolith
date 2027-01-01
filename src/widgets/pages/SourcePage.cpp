@@ -59,9 +59,9 @@ void SourcePage::makeVoice()
 	vowel = &menu(std::make_unique<VowelMenu>(ui, module), "Vowel", "Where the mouth stands. Choosing one turns the knobs of the mouth, and each of them still turns afterwards.");
 	air = &menu(AIR_ID, "Air", "How much air leaks behind the closed folds, from a clean voice to a whisper.");
 	throat = &menu(THROAT_ID, "Throat", "The folds above the vocal folds. Squeezed: they narrow the way out, as in Mongolian singing. Kargyraa: slack and close, they beat once for two pulses, an octave below the key.");
-	pushing = &menu(WHEEL_ID, "Modulation wheel", "Pitch vibrato: the note bends to and fro. Breath: the wheel pushes harder than the key asked for, and brought back down it calms the note, however hard it was struck.");
+	pushing = &menu(WHEEL_ID, "Modulation wheel", "Pitch vibrato: the note bends to and fro. Breath: the wheel pushes harder than the key asked for, and brought back down it calms the note, however hard it was struck. Calm to growl, for Singing words: the wheel stirs the singer, from wherever Feeling is up to fury, and its very top growls. The key still gives the breath.");
 	section("The breath in it");
-	knobs({"force", "hardness", HARMONIC_ID, BELLY_ID, FADE_ID, "release"});
+	knobs({"force", "hardness", FEELING_ID, PHRASING_ID, HARMONIC_ID, BELLY_ID, FADE_ID, "release"});
 	section("The body");
 	knobs({RING_ID, FOLDS_ID});
 	follow(STYLE_ID);
@@ -160,6 +160,7 @@ void SourcePage::refreshVoice()
 	vowel->setEnabled(tract && style != Overtone && style != Legacy); // an overtone singer moves the tongue by ear
 	say(0, style == Legacy ? "Original 0.6.0 choir with fixed breath noise. Choir gives a clean pad."
 		   : style == Overtone && tract ? "On a low note held, Harmonic walks along the overtones: A at 110 Hz with a 0.17 m tract is a good place to begin."
+		   : style == Words				? "Singing words: each key sings the next syllable. Feeling goes from calm to fury, and on to a growl. Phrasing beats time with the hand while the transport runs, and lets the end of a written sentence fall."
 		   : style == Overtone			? "A Vocal Tract is what focuses a harmonic. Other bodies hear a steady solo voice."
 										: "Choir layers three singers. Solo holds one steady voice. Overtone with a Vocal Tract gives a second pitch.");
 	repaint();

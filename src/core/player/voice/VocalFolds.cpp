@@ -11,7 +11,6 @@ namespace instrument
 	namespace
 	{
 		constexpr double CONTACT_HARDENING = 5e6; // 1/m^2, cubic part of the springs in contact (Story & Titze 1995)
-		constexpr double BODY_DAMPING = 0.1;	  // of critical
 		constexpr double ARCH = 2.0 / PI;		  // mean height of an arch, over its middle
 	}
 
@@ -91,7 +90,7 @@ namespace instrument
 		};
 		const auto [lowerHold, lowerForce] = cover(lower, upper, held.lowerMass, k1, held.lowerDamping, onLower, held.lowerHeight);
 		const auto [upperHold, upperForce] = cover(upper, lower, held.upperMass, k2, held.upperDamping, onUpper, held.height - held.lowerHeight);
-		const double bodyForce = lowerHold + upperHold - pull(k, body.x) - damp(BODY_DAMPING, held.bodyMass, k) * body.v;
+		const double bodyForce = lowerHold + upperHold - pull(k, body.x) - damp(held.bodyDamping, held.bodyMass, k) * body.v;
 		const auto step = [dt](Mass &m, double force, double mass)
 		{
 			m.v += dt * force / mass;

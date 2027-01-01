@@ -17,6 +17,7 @@ namespace instrument
 		double larynx = 0.584; // sunk, raised
 		double velum = 0.0;	   // the soft palate: shut, open on the nose
 		double ring = 0.0;	   // the tube just above the folds: at rest, drawn in as far as a singer who carries over an orchestra
+		double push = 0.0;	   // the lips, forward: 0 for a mouth whose larynx counts it, 1 as far as they go
 
 		// The place an LFO or a curve moves, none for another target.
 		double *organ(int target)
@@ -35,7 +36,7 @@ namespace instrument
 
 		bool operator==(const MouthGesture &o) const
 		{
-			return jaw == o.jaw && tongue == o.tongue && height == o.height && lips == o.lips && larynx == o.larynx && velum == o.velum && ring == o.ring;
+			return jaw == o.jaw && tongue == o.tongue && height == o.height && lips == o.lips && larynx == o.larynx && velum == o.velum && ring == o.ring && push == o.push;
 		}
 		bool operator!=(const MouthGesture &o) const { return !(*this == o); }
 
@@ -43,7 +44,7 @@ namespace instrument
 		MouthGesture towards(const MouthGesture &o, double share) const
 		{
 			const auto go = [share](double from, double to) { return from + share * (to - from); };
-			return {go(jaw, o.jaw), go(tongue, o.tongue), go(height, o.height), go(lips, o.lips), go(larynx, o.larynx), go(velum, o.velum), go(ring, o.ring)};
+			return {go(jaw, o.jaw), go(tongue, o.tongue), go(height, o.height), go(lips, o.lips), go(larynx, o.larynx), go(velum, o.velum), go(ring, o.ring), go(push, o.push)};
 		}
 	};
 }

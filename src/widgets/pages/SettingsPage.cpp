@@ -122,7 +122,7 @@ void SettingsPage::refreshKnobs()
 	{
 		const auto view = watcher.view(suffix);
 		dial->setView(view);
-		show(*dial, view.heard);
+		show(*dial, dial->isInSight());
 	}
 }
 

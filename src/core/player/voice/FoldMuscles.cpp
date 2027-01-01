@@ -10,10 +10,8 @@ namespace instrument
 	namespace
 	{
 		constexpr double DENSITY = 1040.0;								 // kg/m^3
-		constexpr double COVER_SHEAR = 500.0, BODY_SHEAR = 1000.0;		 // Pa
 		constexpr double ACTIVE_STRESS = 1.05e5;						 // Pa, of the muscle fully contracted
 		constexpr double ADDUCTION = 0.5;								 // of the muscles that bring the folds together
-		constexpr double STRETCHED_BODY = 0.14; // thyroarytenoid on the highest notes, estimate
 		constexpr double SLACKEST = 0.12; // least cricothyroid effort that still sings, estimate
 		constexpr double BODY_OVER_COVER = 20.0, LINK = 5.0;				 // of cushions, and of the ventricular folds, that move as one: estimates
 		constexpr double CUSHION_STRING = 0.3; // of a cushion's spring: fat and glands, hardly a string (estimate)
@@ -32,38 +30,43 @@ namespace instrument
 		}
 	}
 
-	FoldMechanics FoldMuscles::hold(const FoldAnatomy &a, double ta, double ct)
+	FoldMechanics FoldMuscles::hold(const FoldAnatomy &a, double ta, double ct, const FoldTissue &tissue)
 	{
 		FoldMechanics f;
+		f.lowerDamping = tissue.lowerDamping;
+		f.upperDamping = tissue.upperDamping;
+		f.bodyDamping = tissue.bodyDamping;
+		f.contact = tissue.contact;
+		const double mucosa = tissue.mucosa * a.mucosa, ligaments = tissue.ligament * a.ligament;
 		const double strain = 0.2 * (3.0 * ct - ta) - 0.2 * ADDUCTION;
 		f.length = a.length * (1.0 + strain);
 		f.height = a.height / (1.0 + 0.8 * strain);
 		f.lowerHeight = (1.0 + ta) * f.height / 3.0;
-		const double body = (ta * a.muscle + 0.5 * a.ligament) / (1.0 + 0.2 * strain);
-		const double cover = (a.mucosa + 0.5 * a.ligament) / (1.0 + 0.2 * strain);
+		const double body = (ta * a.muscle + 0.5 * ligaments) / (1.0 + 0.2 * strain);
+		const double cover = (mucosa + 0.5 * ligaments) / (1.0 + 0.2 * strain);
 		const double active = std::max(0.0, 1.0 - 1.07 * (strain - 0.4) * (strain - 0.4)) * ACTIVE_STRESS * ta;
-		const double ligament = 0.5 * stress(LIGAMENT, strain) * a.ligament;
-		const double coverStress = (ligament + stress(MUCOSA, strain) * a.mucosa) / cover;
+		const double ligament = 0.5 * stress(LIGAMENT, strain) * ligaments;
+		const double coverStress = (ligament + stress(MUCOSA, strain) * mucosa) / cover;
 		const double bodyStress = (ligament + (active + stress(MUSCLE, strain)) * a.muscle) / body;
 		const double share = f.lowerHeight / f.height, upper = f.height - f.lowerHeight, face = f.length * f.height;
 		const double pull = PI * PI * coverStress / f.length * cover;
 		f.lowerMass = DENSITY * f.length * f.lowerHeight * cover;
 		f.upperMass = DENSITY * f.length * upper * cover;
 		f.bodyMass = DENSITY * face * body;
-		f.lowerSpring = 2.0 * COVER_SHEAR * face / cover * share + pull * f.lowerHeight;
-		f.upperSpring = 2.0 * COVER_SHEAR * face / cover * (1.0 - share) + pull * upper;
+		f.lowerSpring = 2.0 * tissue.coverShear * face / cover * share + pull * f.lowerHeight;
+		f.upperSpring = 2.0 * tissue.coverShear * face / cover * (1.0 - share) + pull * upper;
 		f.bodyString = PI * PI * bodyStress / f.length * body * f.height;
 		f.lowerString = pull * f.lowerHeight;
 		f.upperString = pull * upper;
-		f.bodySpring = 2.0 * BODY_SHEAR * face / body + f.bodyString;
+		f.bodySpring = 2.0 * tissue.bodyShear * face / body + f.bodyString;
 		const double split = share * (1.0 - share);
-		f.link = (0.5 * COVER_SHEAR * f.length * cover / f.height / (1.0 / 3.0 - split) - 2.0 * COVER_SHEAR * face / cover) * split;
+		f.link = (0.5 * tissue.coverShear * f.length * cover / f.height / (1.0 / 3.0 - split) - 2.0 * tissue.coverShear * face / cover) * split;
 		return f;
 	}
 
-	FoldMechanics FoldMuscles::reach(const FoldAnatomy &a, double hz, double relaxed)
+	FoldMechanics FoldMuscles::reach(const FoldAnatomy &a, double hz, const FoldTissue &tissue)
 	{
-		const auto at = [&](double ct) { return hold(a, relaxed + (STRETCHED_BODY - relaxed) * ct, ct); };
+		const auto at = [&](double ct) { return hold(a, tissue.relaxed + (tissue.stretched - tissue.relaxed) * ct, ct, tissue); };
 		double low = SLACKEST, high = 1.0;
 		for (int i = 0; i < HALVINGS; ++i)
 		{

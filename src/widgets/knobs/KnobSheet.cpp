@@ -64,7 +64,7 @@ void KnobSheet::refresh()
 			auto &control = *section.controls[i];
 			const auto view = watcher.view(section.suffixes[i]);
 			control.setView(view);
-			section.heard[i] = watcher.owns(section.suffixes[i]) && view.heard; // what is not heard on this body is not shown
+			section.heard[i] = watcher.owns(section.suffixes[i]) && control.isInSight(); // what is not heard on this body is not shown, unless it says why
 			section.shown |= section.heard[i];
 		}
 	}

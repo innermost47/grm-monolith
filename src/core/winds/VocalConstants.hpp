@@ -50,6 +50,7 @@ namespace instrument::vocal
 	constexpr double OVERTONE_BREATH = 1.6; // times a plain voice's: throat singers push
 	constexpr double GAP_BREATHY = 1e-4, GAP_PRESSED = 1e-5; // m
 	constexpr double GAP_EASY = 4e-5; // m, half the gap of a man who sings at ease, neither breathy nor pressed: folds in slices hold theirs against it
+	constexpr double GAP_PARTS = 2.0; // and part or press by the square of it, for theirs beat wider (estimate)
 	// From the airway's units to the engine's: what the strongest resonances take from a flow and give the lips, so that
 	// their shapes stay near 1 there, where the springs between bodies attach; and the level of a pressure.
 	constexpr double FLOW_COUPLING = 1e5, LIP_COUPLING = 200.0, PRESSURE_LEVEL = 120.0;
@@ -72,9 +73,10 @@ namespace instrument::vocal
 	// raises the pressure under the folds (Ladefoged, Three Areas of Experimental Phonetics, 1967); by how much here, and for how long, are estimates.
 	constexpr const char *MOUTH_KEYS_ID = "voice_mouth_keys"; // the keys are a mouth, for whoever sings words
 	constexpr const char *WORD_KEYS_ID = "voice_word_keys", *TIED_KEYS_ID = "voice_tied_keys", *REST_LINE_ID = "voice_rest_line"; // or they sing its song, a key, a syllable
-	constexpr const char *BELLY_ID = "voice_belly", *WHEEL_ID = "voice_wheel";
+	constexpr const char *BELLY_ID = "voice_belly", *WHEEL_ID = "voice_wheel", *FEELING_ID = "voice_feeling", *PHRASING_ID = "voice_phrasing";
 	constexpr double BELLY_PUSH = 1.0, BELLY_SECONDS = 0.18; // times that pressure, time constant
-	constexpr const char *WHEELS[] = {"Pitch vibrato", "Breath"};
+	enum Wheel { WheelVibrato, WheelBreath, WheelFeeling };
+	constexpr const char *WHEELS[] = {"Pitch vibrato", "Breath", "Calm to growl"};
 	// Continuous: between two integers the tongue sits between two partials, as when a singer glides.
 	constexpr double FIRST_PARTIAL = 4.0;
 	constexpr double LAST_PARTIAL = 16.0;

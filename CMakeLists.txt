@@ -394,10 +394,13 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/AirwayLoad.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Articulators.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/AirTube.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Flutter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/SlicedFolds.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Throat.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Decimator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Diction.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Feeling.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Phrasing.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Nerves.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/OpenMouth.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Speaker.cpp

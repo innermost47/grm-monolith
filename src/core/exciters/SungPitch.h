@@ -14,6 +14,7 @@ namespace instrument
 		// Another note on the same breath: the pitch slides there from where it is, and the vibrato comes again.
 		void join(double hz, double vibratoCents);
 		void aim(double hz);
+		void swing(double cents) { vibratoCents = cents; } // as wide as that from now on
 		// Frequency of the coming sample, Hz.
 		double next();
 		double muscles() const; // Hz, what the folds are stretched for now: the slide, without the vibrato around it
@@ -26,7 +27,7 @@ namespace instrument
 		double slideKeep = 0.0;
 		double seconds = 0.0; // since the singer began
 		double began = 0.0;	  // s, when the note did
-		double swing = 0.0;	  // cents, of the vibrato now
+		double swung = 0.0;	  // cents, of the vibrato now
 		double step = 0.0;	  // s between two refreshes
 		double offset = 0.0;  // s, where this singer is in the drift
 		double vibratoRate = 0.0;
