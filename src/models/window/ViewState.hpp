@@ -39,7 +39,7 @@ namespace instrument
 		std::atomic<int> stepsHeight{0}, linesHeight{0}, phraseHeight{0}, detailHeight{0}, keyboardHeight{0}, mixerHeight{0};
 		std::atomic<bool> pagesFollow{true};			  // the pages of steps and the phrases of the lanes, the playhead
 		std::atomic<bool> curvesHidden{false};			  // those of a phrase, under its notes
-		std::atomic<bool> trackDetail{true};			  // in Focus, the sequencer shows the track of its module, whole
+		std::atomic<bool> oneTrack{false};				  // the sequencer shows one of its tracks, whole, instead of them all
 		std::atomic<bool> phraseWhole{false};			  // a phrase has the room of the view too
 		std::atomic<bool> mouthShown{true};				  // beside the notes of a voice roll, with the sounds of a syllable
 		std::atomic<bool> mouthFollows{true};			  // that mouth, whoever sings; else it stays on the syllable that is chosen
@@ -55,10 +55,18 @@ namespace instrument
 		std::atomic<bool> mapping{false}; // beside the view, what the controllers move; a project never opens on it
 		std::atomic<int> sceneBank{0};	// the page of scenes that is shown, and that pads reach
 		std::atomic<int> module{0};		// the one Focus shows
+		std::atomic<int> track{0};		// the one the sequencer works on
 		std::array<FocusPlace, NUM_MODULES> focus{};
 		std::atomic<unsigned> restored{0}; // a session may reopen the very same view and module
 		std::atomic<int> roomSubject{0}, homeTab{0}, trackScroll{0};
 
+		// Every view shows the module that is worked on, but Focus: there, its module and the track of the sequencer are two choices.
+		void chooseTrack(int chosen)
+		{
+			track.store(chosen);
+			if (shown() != MainView::Focus)
+				module.store(chosen);
+		}
 		FocusPlace &focusOf(int index) { return focus[static_cast<size_t>(index)]; }
 
 		std::array<std::atomic<int>, NUM_MODULES> gesture{}; // the selected gesture of each module

@@ -12,7 +12,8 @@ class ModuleTabs final : public juce::Component, private FrameClock::Listener
 {
 public:
 	enum class Size { Names, Letters, Row }; // the letters in a square, or side by side
-	explicit ModuleTabs(UiContext &context, Size size = Size::Names);
+	enum class Of { Views, Sequencer }; // whose choice it is
+	explicit ModuleTabs(UiContext &context, Size size = Size::Names, Of whose = Of::Views);
 	~ModuleTabs() override;
 
 	std::function<void(int)> onChoose; // the view already remembers it
@@ -26,7 +27,9 @@ private:
 	int columns() const;
 	int rows() const;
 	UiContext &ui;
+	int chosen() const { return (whose == Of::Sequencer ? ui.view.track : ui.view.module).load(); }
 	const Size size;
+	const Of whose;
 	std::vector<std::unique_ptr<Tab>> tabs;
 	int shown = -1, names = -1; // the module, and the version of what they are called
 };

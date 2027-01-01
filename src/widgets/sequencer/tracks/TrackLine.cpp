@@ -49,7 +49,7 @@ void TrackLine::frame(double)
 {
 	if (isShowing() && (shown != ui.modules.version() || itself != ui.modules.of(module).playsItself() || (offers != RollOffer::isDue(ui, module) && !glance.isMouseOver()))) // the steps do not move under the hand that writes them
 		refresh();
-	if (const bool now = ui.view.module.load() == module; std::exchange(chosen, now) != now)
+	if (const bool now = ui.view.track.load() == module; std::exchange(chosen, now) != now)
 		repaint();
 	dial.show(itself ? instrument::LoopFace{0} : glance.face());
 }
@@ -77,7 +77,7 @@ void TrackLine::paint(juce::Graphics &g)
 	const auto &p = ui::palette();
 	g.setColour(juce::Colour(p.charcoalDark));
 	g.fillRoundedRectangle(getLocalBounds().toFloat(), CORNER);
-	if (ui.view.module.load() == module)
+	if (ui.view.track.load() == module)
 	{
 		g.setColour(ui::moduleColour(module));
 		g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f * EDGE), CORNER, EDGE);

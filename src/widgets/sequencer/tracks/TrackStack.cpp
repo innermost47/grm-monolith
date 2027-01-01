@@ -9,7 +9,7 @@ namespace
 
 int TrackStack::heightFor(int open, int lane, int line) { return open * lane + (COUNT - open) * line + (COUNT - 1) * GAP; }
 
-TrackStack::TrackStack(UiContext &context, StepSheet &shared) : ui(context), steps(shared), folds(context.view.openTracks, context.view.module, COUNT), chosen(context.view.module.load())
+TrackStack::TrackStack(UiContext &context, StepSheet &shared) : ui(context), steps(shared), folds(context.view.openTracks, context.view.track, COUNT), chosen(context.view.track.load())
 {
 	setName("Tracks");
 	steps.touch(chosen); // the clipboard acts on it
@@ -67,10 +67,10 @@ void TrackStack::setDetailed(int module) { detailed = module; }
 
 void TrackStack::choose(int module)
 {
-	if (chosen == module && ui.view.module.load() == module)
+	if (chosen == module && ui.view.track.load() == module)
 		return;
 	folds.hold();
-	ui.view.module.store(chosen = module); // every view shows the module that is worked on
+	ui.view.chooseTrack(chosen = module);
 	steps.touch(module);
 }
 
@@ -108,7 +108,7 @@ void TrackStack::placeAgain(int seen)
 
 bool TrackStack::follow()
 {
-	if (const int now = ui.view.module.load(); std::exchange(chosen, now) != now)
+	if (const int now = ui.view.track.load(); std::exchange(chosen, now) != now)
 	{
 		steps.touch(now);
 		if (!ui.visiting) // it gives the module back when it leaves

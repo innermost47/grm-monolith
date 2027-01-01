@@ -21,7 +21,6 @@ namespace
 		explicit Window(const juce::File &folder) : processor(std::make_unique<GrmMonolithAudioProcessor>(folder))
 		{
 			processor->viewState().mixer.store(true);
-			processor->viewState().trackDetail.store(false); // every track, in Focus too
 			editor = std::make_unique<GrmMonolithPluginEditor>(*processor);
 			openAside(*editor);
 			frames(*editor);
@@ -40,7 +39,7 @@ namespace
 		// What the lane of a module in the sequencer calls its instrument.
 		InstrumentName *inLane(int module)
 		{
-			processor->viewState().module.store(module); // its track opens
+			processor->viewState().chooseTrack(module); // it opens
 			frames(*editor);
 			auto *lane = named<TrackLane>(*editor, "m" + juce::String(module + 1) + "_track");
 			return lane ? named<InstrumentName>(*lane, "m" + juce::String(module + 1) + "_instrument") : nullptr;

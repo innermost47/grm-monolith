@@ -52,7 +52,7 @@ namespace
 				const bool open = lane(m) != nullptr;
 				if (open == (line(m) != nullptr))
 					return "both or none";
-				all << (open ? (view.module.load() == m ? "O" : "o") : view.module.load() == m ? "L" : "l");
+				all << (open ? (view.track.load() == m ? "O" : "o") : view.track.load() == m ? "L" : "l");
 			}
 			return all;
 		}
@@ -304,16 +304,18 @@ int main()
 	frames(*b.editor);
 	check(b.says() == "oOoo" && named<IconButton>(*b.editor, "Fold tracks") != nullptr && b.tidy(), "closed, they are as they were");
 	b.fold(2);
+	view.chooseTrack(2);
+	frames(*b.editor);
+	auto *every = named<IconButton>(*b.editor, "One track");
+	b.click(every);
 	showView(*b.processor, *b.editor, MainView::Focus, 2);
 	auto *deep = b.lane(2);
-	check(deep != nullptr && deep->getCurves() != nullptr && b.lane(0) == nullptr && b.line(0) == nullptr && named<IconButton>(*b.editor, "Fold tracks") == nullptr, "in Focus, its track is open in detail whatever was folded");
+	check(deep != nullptr && deep->getCurves() != nullptr && b.lane(0) == nullptr && b.line(0) == nullptr && named<IconButton>(*b.editor, "Fold tracks") == nullptr, "alone, a track is open in detail whatever was folded, in Focus too");
 	auto *arrow = named<FoldButton>(*b.editor, "m3_track_fold");
 	b.click(arrow);
 	check(b.lane(2) == deep && deep->getCurves() != nullptr, "and there is nothing to fold it with");
-	auto *every = named<IconButton>(*b.editor, "Every track");
 	b.click(every);
 	check(b.says() == "ooLo" && b.tidy(), "every track again, each as it was");
-	b.click(every);
 	showView(*b.processor, *b.editor, MainView::Overview, 2);
 	check(b.says() == "ooLo", "and in the other views");
 
@@ -351,9 +353,9 @@ int main()
 	names->mouseWheelMove(mouse(*names, {5.0f, 5.0f}, {5.0f, 5.0f}, {}, 0, false), {0.0f, 0.5f, false, false, false});
 	check(b.scroll().getViewPositionY() < seen, "the wheel scrolls over the names");
 	const int offset = b.scroll().getViewPositionY();
-	check(b.click(named<juce::Button>(*b.editor, "Focus")) && b.lane(0) == nullptr &&
-			  b.click(named<juce::Button>(*b.editor, "Overview")) && b.scroll().getViewPositionY() == offset,
-		  "returning from the detailed track restores the scroll position");
+	check(b.click(named<juce::Button>(*b.editor, "One track")) && b.lane(0) == nullptr &&
+			  b.click(named<juce::Button>(*b.editor, "One track")) && b.scroll().getViewPositionY() == offset,
+		  "returning from the track alone restores the scroll position");
 	const int note = data.steps(0)[0].note.load();
 	view.module.store(0);
 	frames(*b.editor);

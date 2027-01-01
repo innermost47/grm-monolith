@@ -35,7 +35,7 @@ namespace instrument
 			armed |= data.tracks[static_cast<std::size_t>(t)].armed.load() ? 1u << t : 0u;
 			alone |= ModuleStrings(processor.getAPVTS(), t).playsItself() ? 1u << t : 0u;
 		}
-		return (armed != 0u ? armed : 1u << processor.viewState().module.load()) & ~alone;
+		return (armed != 0u ? armed : 1u << processor.viewState().track.load()) & ~alone;
 	}
 
 	void SequencerTake::listen()

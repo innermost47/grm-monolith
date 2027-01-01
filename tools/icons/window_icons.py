@@ -119,7 +119,12 @@ def mapping():
     return icon.polyline([(84, 136), (84, 190), (158, 190)], 20).circle(192, 190, 32)
 
 
-ICONS = {"mapping": mapping, "dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
+def one_track():
+    """A track that has the room, the others thin above and below it."""
+    return Icon().line(50, 36, 206, 36, 20).line(76, 128, 180, 128, 92).line(50, 220, 206, 220, 20)
+
+
+ICONS = {"mapping": mapping, "one-track": one_track, "dock-sequencer": sequencer, "dock-mixer": mixer, "fold-card": fold, "fold-tracks": lambda: tracks(-1), "unfold-tracks": lambda: tracks(1),
          "record-overdub": overdub, "record-rewrite": rewrite, "dice-join": dice_join, "player": player, "keep-strokes": keep_strokes,
          "dice-rules": dice_rules, "feel": feel}
 

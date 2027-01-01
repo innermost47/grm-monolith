@@ -56,7 +56,8 @@ namespace instrument
 			real("roomY", s.room.y, -FARTHEST, FARTHEST);
 			flag("pagesFollow", s.pagesFollow);
 			flag("curvesHidden", s.curvesHidden);
-			flag("trackDetail", s.trackDetail);
+			flag("oneTrack", s.oneTrack);
+			number("track", s.track, NUM_MODULES);
 			flag("phraseWhole", s.phraseWhole);
 			flag("oneOctave", s.oneOctave);
 			flag("mouthShown", s.mouthShown);
@@ -151,6 +152,11 @@ namespace instrument
 						  values[static_cast<size_t>(i)].store(one);
 			  });
 		state.masterBeside.store(xml.getBoolAttribute("master") ? state.module.load() : -1);
+		if (!xml.hasAttribute("track")) // an older session: the sequencer went with the module, and showed it alone in Focus only
+		{
+			state.track.store(state.module.load());
+			state.oneTrack.store(state.shown() == MainView::Focus && xml.getBoolAttribute("trackDetail", true));
+		}
 		state.openTake(xml.getStringAttribute("take").toStdString());
 		state.takeReturns.store(true);
 		// Older sessions kept just the two tabs of the selected module.

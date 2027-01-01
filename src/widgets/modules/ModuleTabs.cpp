@@ -55,14 +55,17 @@ private:
 	std::unique_ptr<InstrumentName> name; // none: the letter of the module
 };
 
-ModuleTabs::ModuleTabs(UiContext &context, Size wanted) : ui(context), size(wanted)
+ModuleTabs::ModuleTabs(UiContext &context, Size wanted, Of theirs) : ui(context), size(wanted), whose(theirs)
 {
 	for (int m = 0; m < instrument::NUM_MODULES; ++m)
 	{
 		tabs.push_back(std::make_unique<Tab>(ui, m, size == Size::Names));
 		tabs.back()->onClick = [this, m]
 		{
-			ui.view.module.store(m);
+			if (whose == Of::Views)
+				return ui.view.module.store(m);
+			ui.view.oneTrack.store(true); // a roll that was opened from every track may give way to steps: still one track
+			ui.view.chooseTrack(m);
 			frame(0.0);
 		};
 		addAndMakeVisible(*tabs.back());
@@ -79,7 +82,7 @@ void ModuleTabs::frame(double)
 	if (size != Size::Names && std::exchange(names, ui.modules.version()) != ui.modules.version())
 		for (int m = 0; m < static_cast<int>(tabs.size()); ++m)
 			tabs[static_cast<std::size_t>(m)]->setTooltip(juce::String(instrument::MODULE_NAMES[m]) + ": " + ui.modules.nameOf(m));
-	const int now = ui.view.module.load();
+	const int now = chosen();
 	if (std::exchange(shown, now) == now)
 		return;
 	for (int m = 0; m < static_cast<int>(tabs.size()); ++m)

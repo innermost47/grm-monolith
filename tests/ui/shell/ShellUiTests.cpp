@@ -267,8 +267,12 @@ int main(int argc, char **argv)
 		twin->setStateInformation(kept.getData(), static_cast<int>(kept.getSize()));
 		check(twin->viewState().phraseHeight.load() == phrase + 150 && twin->viewState().phraseWhole.load() && twin->viewState().stepsHeight.load() == 0, "a session keeps the heights");
 		press(editor, "Close");
-		const int detail = dock->getHeight();
 		press(editor, "Overview");
+		view.chooseTrack(1); // it plays its steps
+		press(editor, "One track");
+		frames(editor);
+		const int detail = dock->getHeight();
+		press(editor, "One track");
 		frames(editor);
 		check(detail > usual && dock->getHeight() == usual, "the lanes have a height of their own");
 	}

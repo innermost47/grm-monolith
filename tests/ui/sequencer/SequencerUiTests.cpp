@@ -37,8 +37,11 @@ namespace
 		}
 		TrackLane &lane(int module) const // it opens, the others are lines
 		{
-			if (processor->viewState().module.exchange(module) != module)
+			if (auto &view = processor->viewState(); view.track.load() != module)
+			{
+				view.chooseTrack(module);
 				frames(*editor);
+			}
 			return *named<TrackLane>(*editor, "m" + juce::String(module + 1) + "_track");
 		}
 		bool lined(int module) const { return named<TrackLine>(*editor, "m" + juce::String(module + 1) + "_line") != nullptr; }
@@ -174,25 +177,25 @@ int main()
 	w.click(drum, second);
 	check(data.steps(2)[1].note.load() == 36, "a silent key gives way to the first that plays");
 
-	// In Focus, one track in detail.
-	showView(*w.processor, *w.editor, MainView::Focus);
-	w.processor->viewState().module.store(2);
+	// One track in detail, whatever the view above shows.
+	auto &seen = w.processor->viewState();
+	showView(*w.processor, *w.editor, MainView::Overview, 2);
+	w.lane(2);
+	check(press(*w.editor, "One track") && seen.oneTrack.load(), "a button shows one track alone");
 	frames(*w.editor);
 	const auto shown = [&](int module) { return named<TrackLane>(*w.editor, "m" + juce::String(module + 1) + "_track") != nullptr; };
-	check(!w.lined(0) && !w.lined(1) && shown(2) && !w.lined(3) && drum.getCurves() != nullptr, "Focus shows the track of its module, with its curves");
+	check(!w.lined(0) && !w.lined(1) && shown(2) && !w.lined(3) && drum.getCurves() != nullptr, "it is the one that is worked on, with its curves");
 	const auto lined = [&](int s) { return drum.getLocalArea(drum.getCurves(), drum.getCurves()->barBounds(0, s).toNearestInt()).toFloat().getCentreX() - drum.field(s).getCentreX(); };
 	check(std::abs(lined(0)) < 1.5f && std::abs(lined(15)) < 1.5f, "each curve stands under its steps");
-	w.processor->viewState().module.store(1);
+	seen.module.store(1);
 	frames(*w.editor);
-	check(shown(1) && !shown(2) && drum.getCurves() == nullptr, "and follows it");
-	const bool there = named<juce::Button>(*w.editor, "Every track") != nullptr;
-	w.processor->viewState().trackDetail.store(false);
+	check(shown(1) && !shown(2) && drum.getCurves() == nullptr, "another module chosen in Overview takes its track with it");
+	check(press(*w.editor, "One track") && !seen.oneTrack.load(), "the same button shows them all");
 	frames(*w.editor);
-	check(there && w.lined(0) && shown(1) && w.lined(3) && lane.getCurves() == nullptr, "a button shows them all");
-	w.processor->viewState().trackDetail.store(true);
+	check(w.lined(0) && shown(1) && w.lined(3) && lane.getCurves() == nullptr, "and they are simple again");
 	showView(*w.processor, *w.editor, MainView::Overview);
 	frames(*w.editor);
-	check(shown(0) && w.lined(1) && w.lined(3) && lane.getCurves() == nullptr, "elsewhere they are simple");
+	check(shown(0) && w.lined(1) && w.lined(3) && lane.getCurves() == nullptr, "every track, each on its line but one");
 
 	w.lane(1);
 	check(press(*w.editor, "m2_phrase") && named<RollPicker>(*w.editor, "Rolls") != nullptr, "a track that plays its steps asks which roll it takes");
@@ -255,7 +258,7 @@ int main()
 		const auto rolls = [&] { auto *open = named<PhraseEditor>(*w.editor, "Phrase editor"); return open != nullptr ? open->openedTrack() : -1; };
 		const auto focus = [&](int module)
 		{
-			w.processor->viewState().module.store(module);
+			w.processor->viewState().chooseTrack(module);
 			frames(*w.editor);
 		};
 		for (const int track : {0, 1, 3})
@@ -266,11 +269,12 @@ int main()
 		}
 		showView(*w.processor, *w.editor, MainView::Focus, 0);
 		press(*w.editor, "m1_phrase");
-		check(rolls() == 0, "in Focus, the roll of its module opens");
+		check(rolls() == 0, "in Focus, the roll of a track opens");
+		w.processor->viewState().oneTrack.store(true);
 		focus(1);
-		check(rolls() == 1, "another module, its own roll");
+		check(rolls() == 1, "another track, its own roll");
 		focus(3);
-		check(rolls() == -1 && shown(3) && !shown(0) && !shown(1), "a module that plays its steps shows them, with no roll over them");
+		check(rolls() == -1 && shown(3) && !shown(0) && !shown(1), "a track that plays its steps shows them, with no roll over them");
 		focus(0);
 		check(rolls() == 0, "the roll comes back with the next that has one");
 		named<PhraseEditor>(*w.editor, "Phrase editor")->close();
@@ -280,7 +284,7 @@ int main()
 		press(*w.editor, "m1_phrase");
 		showView(*w.processor, *w.editor, MainView::Focus, 1);
 		frames(*w.editor);
-		check(rolls() == 1, "opened under Overview on another module, it follows Focus too");
+		check(rolls() == 0, "opened under Overview, it stays as it is under Focus");
 		named<PhraseEditor>(*w.editor, "Phrase editor")->close();
 		showView(*w.processor, *w.editor, MainView::Overview);
 		frames(*w.editor);
@@ -509,11 +513,9 @@ int main()
 	showView(*w.processor, *w.editor, MainView::Focus, 1);
 	sizeLane(350);
 	check(selector() && !shapes() && roll.isVisible() && curve.isVisible() && selector()->getY() == curve.getY(), "Focus has the same automation header");
-	w.processor->viewState().trackDetail.store(false);
 	frames(*w.editor);
 	sizeLane(350);
 	check(selector() && !shapes() && roll.isVisible() && curve.isVisible(), "Focus with every track also shows the selector");
-	w.processor->viewState().trackDetail.store(true);
 	showView(*w.processor, *w.editor, MainView::Overview, 1);
 	sizeLane(350);
 	check(besideCurve() && roll.isVisible() && curve.isVisible(), "back in the shared sequencer the selection returns");

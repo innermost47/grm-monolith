@@ -12,7 +12,7 @@
 
 namespace
 {
-	constexpr int HEADER = 48, GAP = 8, LANE = 112, TIGHT_LANE = 88, LEAST_LANE = 66, LINE = 34, LEAST_LINE = 26, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230, FOLLOW = 78, FOLD = 26, FOLD_GAP = 3, TITLE = 70;
+	constexpr int HEADER = 48, GAP = 8, LANE = 112, TIGHT_LANE = 88, LEAST_LANE = 66, LINE = 34, LEAST_LINE = 26, PHRASE_HEIGHT = 430, TIGHT_PHRASE = 330, LEAST_PHRASE = 240, DETAIL = 350, TIGHT_DETAIL = 290, LEAST_DETAIL = 230, FOLLOW = 78, FOLD = 26, FOLD_GAP = 3, TITLE = 70, TABS = 120;
 	constexpr int ROOMY_VIEW = 480; // px: with less, a view makes itself small and so do the lanes
 	int tracksHeight(int open, int lane, int line) { return HEADER + TrackStack::heightFor(open, lane, line) + GAP; }
 }
@@ -21,7 +21,8 @@ SequencerDock::SequencerDock(UiContext &context)
 	: DockedPanel("Sequencer dock", context.view.sequencer), ui(context), data(context.processor.getSequencerData()), scenes(context),
 	  unfoldAll(ui::IconId::unfoldTracks, "Open every track"), foldAll(ui::IconId::foldTracks, "Fold every track on a line"),
 	  dice(ui::IconId::stepsDice, "Random notes on every track that follows these dice and plays its steps, or has a blank roll, in one key."),
-	  whole(ui::IconId::viewOverview, "Every track, or the one of this module in detail", IconButton::Behaviour::toggle),
+	  tabs(context, ModuleTabs::Size::Row, ModuleTabs::Of::Sequencer),
+	  alone(ui::IconId::oneTrack, "One track alone: its roll, or its steps in detail. Again, and every track is back.", IconButton::Behaviour::toggle),
 	  eraser(ui::IconId::eraser, "Clear every track"),
 	  heard(ui::IconId::speakerSlash, "Hear the notes as they are written: in the steps, in every roll, in the cycle of a tanpura. Off, they are written in silence.", IconButton::Behaviour::toggle, ui::IconId::speakerHigh),
 	  steps(data, context.processor.edits()), tracks(context, steps), phraseEditor(context, [this](int track, int target) { return lane(track).control(target); }, steps.clipboard)
@@ -52,10 +53,11 @@ SequencerDock::SequencerDock(UiContext &context)
 	dice.onClick = [this] { RandomNotes::rollAll(ui, *this); };
 	MidiButtonMenu::attach(ui, dice, instrument::midibutton::DiceAll);
 	eraser.onClick = [this, change] { Deletion::ask(ui, *this, "Clear every track", "Clear the steps of every track, in the patterns that are shown?" + juce::String(Deletion::UNDO), [this, change] { change([this] { data.clearAll(); }); }, "Clear"); };
-	whole.setName("Every track");
-	whole.setToggleState(!ui.view.trackDetail.load(), juce::dontSendNotification);
-	whole.onClick = [this] { ui.view.trackDetail.store(!whole.getToggleState()); };
-	addChildComponent(whole);
+	alone.setName("One track");
+	alone.onClick = [this] { showOne(!showsOne()); };
+	addAndMakeVisible(alone);
+	tabs.setName("Track tabs");
+	addChildComponent(tabs);
 	heard.setName("Hear notes");
 	heard.setToggleState(ui.view.notesHeard.load(), juce::dontSendNotification);
 	heard.onClick = [this] { ui.view.notesHeard.store(heard.getToggleState()); };
@@ -80,7 +82,7 @@ SequencerDock::SequencerDock(UiContext &context)
 	addAndMakeVisible(eraser);
 	tracks.onPhrase = [this](int module, int target)
 	{
-		ui.view.module.store(module);
+		ui.view.chooseTrack(module);
 		phraseEditor.open(module, target);
 	};
 	tracks.onFold = [this]
@@ -95,6 +97,8 @@ SequencerDock::SequencerDock(UiContext &context)
 	{
 		if (!phraseEditor.isOpen())
 			rollReturns = false;
+		if (!phraseEditor.isOpen() && !following && RollChoice::of(ui, phraseEditor.openedTrack()) != instrument::RollKind::Steps)
+			ui.view.oneTrack.store(false); // it would come back at once
 		if (onHeightChange)
 			onHeightChange();
 		// Equal dock heights leave the bounds unchanged, so JUCE skips resized().
@@ -109,7 +113,24 @@ SequencerDock::SequencerDock(UiContext &context)
 
 SequencerDock::~SequencerDock() { ui.frames.remove(this); }
 
-int SequencerDock::wantedTrack() const { return inFocus() && ui.view.trackDetail.load() ? ui.view.module.load() : -1; }
+int SequencerDock::wantedTrack() const { return ui.view.oneTrack.load() ? ui.view.track.load() : -1; }
+
+void SequencerDock::showOne(bool one)
+{
+	ui.view.oneTrack.store(one);
+	if (!one && phraseEditor.isOpen())
+		phraseEditor.close();
+}
+
+void SequencerDock::pairWithModule()
+{
+	const int now = ui.view.module.load();
+	const bool opened = std::exchange(restored, ui.view.restored.load()) != ui.view.restored.load(); // a session has both
+	if (ui.visiting)
+		return;
+	if (const int before = std::exchange(lastModule, now); before >= 0 && before != now && !opened && !inFocus())
+		ui.view.track.store(now);
+}
 
 void SequencerDock::act(instrument::ClipAct wanted) { phraseEditor.isOpen() ? phraseEditor.act(wanted) : tracks.act(wanted); }
 
@@ -138,15 +159,16 @@ void SequencerDock::refreshFolds()
 	foldAll.setEnabled(open > 0);
 }
 
-// The roll is that of the module that is worked on, wherever it was chosen. One that plays its steps shows them, and the roll comes
+// The roll is that of the track that is worked on, wherever it was chosen. One that plays its steps shows them, and the roll comes
 // back with the next one that has it.
-void SequencerDock::followModule()
+void SequencerDock::followTrack()
 {
 	if (ui.visiting)
 		return;
-	const int now = ui.view.module.load();
-	if (phraseEditor.isOpen() ? phraseEditor.openedTrack() == now : !rollReturns)
+	const int now = ui.view.track.load();
+	if (phraseEditor.isOpen() ? phraseEditor.openedTrack() == now : !rollReturns && !ui.view.oneTrack.load())
 		return;
+	const juce::ScopedValueSetter<bool> follows(following, true);
 	if (RollChoice::of(ui, now) != instrument::RollKind::Steps)
 	{
 		rollReturns = false;
@@ -161,20 +183,23 @@ void SequencerDock::followModule()
 
 void SequencerDock::frame(double)
 {
-	followModule();
+	pairWithModule();
+	followTrack();
+	if (alone.getToggleState() != showsOne())
+		alone.setToggleState(showsOne(), juce::dontSendNotification);
 	if (const bool turning = ui.processor.dicePads().isTurning(instrument::midibutton::DiceAll); dice.getToggleState() != turning) // a pad throws them at every loop
 		dice.setToggleState(turning, juce::dontSendNotification);
 	const bool another = tracks.follow();
-	const int worked = phraseEditor.isOpen() ? phraseEditor.openedTrack() : ui.view.module.load();
+	const int worked = phraseEditor.isOpen() ? phraseEditor.openedTrack() : ui.view.track.load();
 	clips.showTrack(worked);
 	clips.allow(RollChoice::of(ui, worked) != instrument::RollKind::Strings, phraseEditor.isOpen() ? steps.clipboard.holdsPhrase() : lane(worked).canPaste());
 	const int before = detailed;
-	if (!another && wantedTrack() == before && inFocus() == whole.isVisible())
+	if (!another && wantedTrack() == before && tabs.isVisible() == showsOne())
 		return;
 	resized();
 	if (onHeightChange && (another || (before >= 0) != (detailed >= 0)))
 		onHeightChange();
-	tracks.reveal(ui.view.module.load());
+	tracks.reveal(ui.view.track.load());
 }
 
 int SequencerDock::preferredHeight(bool tight) const
@@ -221,7 +246,6 @@ void SequencerDock::paint(juce::Graphics &g)
 void SequencerDock::resized()
 {
 	detailed = wantedTrack();
-	whole.setVisible(inFocus());
 	auto area = getLocalBounds().reduced(12, 0);
 	auto header = area.removeFromTop(HEADER).reduced(0, 7);
 	const bool all = !phraseEditor.isOpen() && detailed < 0;
@@ -233,7 +257,10 @@ void SequencerDock::resized()
 		header.removeFromLeft(all ? FOLD_GAP : 0);
 	}
 	refreshFolds();
-	header.removeFromLeft(TITLE + (all ? GAP : 2));
+	tabs.setVisible(!all);
+	if (!all)
+		tabs.setBounds(header.removeFromLeft(TABS));
+	header.removeFromLeft(TITLE + (all ? GAP : 2 * GAP));
 	const auto right = [&header](juce::Component &button, int width)
 	{
 		if (!button.isVisible())
@@ -243,7 +270,7 @@ void SequencerDock::resized()
 	};
 	right(eraser, header.getHeight());
 	right(dice, header.getHeight());
-	right(whole, header.getHeight());
+	right(alone, header.getHeight());
 	right(follow, FOLLOW);
 	right(heard, header.getHeight());
 	right(clips, ClipTools::widthFor(header.getHeight()));

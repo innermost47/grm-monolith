@@ -32,8 +32,9 @@ namespace
 	constexpr int DRAG_THRESHOLD = 3;
 	constexpr float REACH = 2.0f; // px around a stroke, still on it
 	constexpr int TOOLS = 88; // px, the rows under the patterns, at the most
-	constexpr unsigned OWN_PLAY = 512u, CHOSEN = 64u, OFFERS = 1024u;
+	constexpr unsigned OWN_PLAY = 512u, CHOSEN = 64u, OFFERS = 1024u, FLUTE = 2048u, SINGER = 4096u;
 	constexpr int OFFER = 20; // px, the rolls to choose, where the letters under the strokes will be
+	constexpr int CHOICE = 42; // px, the row over the cards: who plays, its buttons, its patterns
 	constexpr int CURVE = 28;	  // px, of each curve in detail
 	constexpr float CURVES = 0.56f; // of the lane, at the most
 	enum StepItem { StrikeFollows = 1, HardnessFollows, Hold, Slide, Open, Remove, Clip }; // then the clipboard
@@ -158,20 +159,30 @@ bool TrackLane::playsPhrase() const { return data.phrases.enabled(data.shown(mod
 
 int TrackLane::curvesHeight() const
 {
-	return curves == nullptr || playsPhrase() || watcher.playsItself() ? 0 : juce::jmin(StepCurveLanes::LANES * CURVE, juce::roundToInt(CURVES * static_cast<float>(getHeight())));
+	return curves == nullptr || playsPhrase() || watcher.playsItself() || showsCards() ? 0 : juce::jmin(StepCurveLanes::LANES * CURVE, juce::roundToInt(CURVES * static_cast<float>(getHeight())));
 }
+
+bool TrackLane::showsCards() const { return cards != nullptr && RollOffer::isDue(ui, module) && cards->fits(cardsArea()); }
+
+juce::Rectangle<int> TrackLane::cardsArea() const { return getLocalBounds().withTrimmedTop(CHOICE); }
 
 void TrackLane::setDetailed(bool wanted)
 {
 	if (wanted == (curves != nullptr))
 		return;
 	curves.reset();
+	cards.reset();
 	fold.setAlone(wanted);
 	if (wanted)
 	{
 		curves = std::make_unique<StepCurveLanes>(ui, [this](int, int target) { return control(target); }, module, -1, juce::Range<int>(first(), last()), colour);
 		addAndMakeVisible(*curves);
+		cards = std::make_unique<RollPicker>();
+		cards->onPick = [this](instrument::RollKind kind) { RollChoice::take(ui, module, kind); };
+		cards->offer(ui, module);
+		addChildComponent(*cards);
 	}
+	refreshButtons();
 	resized();
 	repaint();
 }
@@ -191,10 +202,17 @@ void TrackLane::refreshButtons()
 	this->written.setVisible(written);
 	drone.setVisible(watcher.isTanpura());
 	ribbons.setVisible(itself);
-	rolls.setVisible(RollOffer::isDue(ui, module));
+	if (cards != nullptr)
+		cards->offer(ui, module);
+	const bool offered = showsCards();
+	if (cards != nullptr)
+		cards->setVisible(offered);
+	loop.setVisible(!offered); // there is nothing yet to loop, to copy or to move
+	tools.setVisible(!offered);
+	rolls.setVisible(!offered && RollOffer::isDue(ui, module));
 	loop.setLoops(!itself);
 	if (curves != nullptr)
-		curves->setVisible(!itself && !written);
+		curves->setVisible(!itself && !written && !offered);
 	const bool heard = track.running.load() && data.isAudible(module);
 	fold.setHeard(heard);
 	this->written.setAlpha(heard ? 1.0f : 0.5f);
@@ -207,7 +225,8 @@ void TrackLane::frame(double)
 	const auto &track = data.tracks[static_cast<size_t>(module)];
 	const unsigned now = (track.running.load() ? 1u : 0u) | (track.requested.load() ? 2u : 0u) | (track.solo.load() ? 4u : 0u) | (track.mute.load() ? 8u : 0u) |
 		(playsPhrase() ? 16u : 0u) | (data.isAudible(module) ? 32u : 0u) |
-		(watcher.isTanpura() ? 256u : 0u) | (watcher.playsItself() ? OWN_PLAY : 0u) | (isChosen() ? CHOSEN : 0u) | (RollOffer::isDue(ui, module) ? OFFERS : 0u);
+		(watcher.isTanpura() ? 256u : 0u) | (watcher.playsItself() ? OWN_PLAY : 0u) | (isChosen() ? CHOSEN : 0u) | (RollOffer::isDue(ui, module) ? OFFERS : 0u) |
+		(ui.modules.of(module).isFlute() ? FLUTE : 0u) | (ui.modules.of(module).isSinger() ? SINGER : 0u);
 	const auto pattern = data.shown(module);
 	const auto shown = data.phrases.get(pattern);
 	const auto drums = kit.signature();
@@ -217,7 +236,7 @@ void TrackLane::frame(double)
 		drawnRevision = revision;
 		drawnKit = drums;
 		drawnPattern = pattern;
-		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY | OFFERS)) != 0; // steps, a phrase, a tanpura, or nothing yet
+		const bool other = ((now ^ drawnState) & (16u | 256u | OWN_PLAY | OFFERS | FLUTE | SINGER)) != 0; // steps, a phrase, a tanpura, or nothing yet
 		drawnState = now;
 		drawnPhrase = shown;
 		drawnPosition = hand.knob();
@@ -268,6 +287,8 @@ juce::Rectangle<float> TrackLane::field(int step) const { return column(step).wi
 
 int TrackLane::stepAt(float x) const
 {
+	if (showsCards())
+		return -1;
 	const auto area = stepsArea();
 	if (watcher.playsItself() || x < area.getX() || x >= area.getRight())
 		return -1;
@@ -362,7 +383,7 @@ void TrackLane::paint(juce::Graphics &g)
 		g.drawText(state, title, juce::Justification::centredLeft);
 	}
 
-	if (playsPhrase() || watcher.playsItself())
+	if (playsPhrase() || watcher.playsItself() || showsCards())
 		return;
 	const int sounding = playhead();
 	for (int i = first(); i < last(); ++i)
@@ -411,6 +432,13 @@ void TrackLane::paintSelection(juce::Graphics &g) const
 
 void TrackLane::resized()
 {
+	if (cards != nullptr) // a window that grows has room for them
+	{
+		refreshButtons();
+		cards->setBounds(cardsArea());
+		if (cards->isVisible())
+			return placeChoice();
+	}
 	if (curves != nullptr)
 	{
 		const auto steps = stepsArea();
@@ -446,6 +474,27 @@ void TrackLane::resized()
 	}
 	ribbons.setBounds(stepsArea().toNearestInt());
 	rolls.place(stepsArea().toNearestInt().removeFromBottom(OFFER + 2).withTrimmedBottom(2).withTrimmedLeft(static_cast<int>(PAD)));
+}
+
+void TrackLane::placeChoice()
+{
+	tellsState = false;
+	auto row = getLocalBounds().removeFromTop(CHOICE).withTrimmedLeft(LEFT).withTrimmedRight(LEFT);
+	constexpr int HIGH = 30, NAMED = 150, APART = 18, SLOT = 30;
+	fold.setBounds(row.withWidth(NAMED).withSizeKeepingCentre(NAMED, 24).withX(0));
+	title = fold.getBounds().withLeft(fold.nameEnd() + trackHead::NAME_PAD).withRight(LEFT + NAMED);
+	fold.setBounds(fold.getBounds().withRight(title.getX()));
+	instrument.setBounds(title);
+	row.removeFromLeft(NAMED + APART);
+	switches.setBounds(row.removeFromLeft(TrackSwitches::widthFor(HIGH)).withSizeKeepingCentre(TrackSwitches::widthFor(HIGH), HIGH));
+	for (auto *button : std::initializer_list<juce::Component *>{&drone, &more})
+		if (button->isVisible())
+		{
+			row.removeFromLeft(trackHead::BETWEEN);
+			button->setBounds(row.removeFromLeft(HIGH).withSizeKeepingCentre(HIGH, HIGH));
+		}
+	row.removeFromLeft(APART);
+	patterns.setBounds(row.removeFromLeft(juce::jmin(row.getWidth(), ::instrument::SEQ_PATTERNS * SLOT)).reduced(0, (CHOICE - 24) / 2));
 }
 
 void TrackLane::mouseMove(const juce::MouseEvent &e)

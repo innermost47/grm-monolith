@@ -6,7 +6,7 @@
 
 namespace
 {
-	constexpr int PAD = 12, NAME = 26, TEXT = 54, BUTTON = 32, GAP = 6;
+	constexpr int PAD = 12, NAME = 26, TEXT = 54, BUTTON = 32, GAP = 6, ROOMY = 200;
 	constexpr float CORNER = 14.0f;
 	const instrument::RollInfo &info(instrument::RollKind kind) { return instrument::ROLLS[static_cast<std::size_t>(kind)]; }
 }
@@ -48,7 +48,7 @@ void RollCard::paint(juce::Graphics &g)
 	g.drawText(info(kind).name, name, juce::Justification::centredLeft);
 	g.setColour(juce::Colour(p.mediumGrey));
 	g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawFittedText(info(kind).description, text, juce::Justification::topLeft, 3);
+	g.drawFittedText(info(kind).description, text, juce::Justification::topLeft, 3, text.getWidth() >= ROOMY ? 1.0f : 0.0f); // a wide card never squeezes its letters
 }
 
 void RollCard::resized()

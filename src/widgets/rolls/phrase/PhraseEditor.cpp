@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/rolls/phrase/PhraseEditor.h"
+#include "widgets/rolls/RollOffer.h"
 #include "widgets/shell/Deletion.h"
 #include "PluginProcessor.h"
 #include "core/rolls/PhraseEdit.h"
@@ -329,6 +330,8 @@ void PhraseEditor::frame(double elapsed)
 	showKind();
 	if (playing == RollKind::Strings || asking)
 		return;
+	if (ui.view.oneTrack.load() && data.shown(track) == pattern && RollOffer::isDue(ui, track))
+		return close(); // the choice of this roll was undone: its lane shows the cards again
 	if (const auto shown = data.shown(track); restored != ui.view.restored.load() || shown != pattern || data.phrases.get(shown) == nullptr)
 	{
 		remember();

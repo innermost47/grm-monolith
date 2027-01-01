@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "widgets/rolls/RollPicker.h"
+#include <algorithm>
 #include "models/window/ui.hpp"
 #include "widgets/rolls/RollChoice.h"
 
-namespace { constexpr int CARD = 264, TALLEST = 330, GAP = 12, PAD = 10; }
+namespace { constexpr int CARD = 264, WIDEST = 400, LEAST = 150, TALLEST = 330, SHORTEST = 190, GAP = 12, PAD = 10; }
 
 RollPicker::RollPicker()
 {
@@ -26,15 +27,40 @@ void RollPicker::open(const UiContext &ui, int track)
 	toFront(false);
 }
 
+void RollPicker::offer(const UiContext &ui, int track)
+{
+	for (int i = 0; i < static_cast<int>(cards.size()); ++i)
+	{
+		auto &card = *cards[static_cast<std::size_t>(i)];
+		const auto *refusal = RollChoice::refusal(ui, track, static_cast<instrument::RollKind>(i));
+		card.show(ui::moduleColour(track), false, refusal);
+		card.setVisible(*refusal == 0);
+	}
+	alone = true;
+	resized();
+}
+
+int RollPicker::count() const
+{
+	return static_cast<int>(std::count_if(cards.begin(), cards.end(), [](const auto &card) { return card->isVisible(); }));
+}
+
+bool RollPicker::fits(juce::Rectangle<int> area) const
+{
+	return area.getHeight() >= SHORTEST + 2 * PAD && area.getWidth() - 2 * PAD + GAP >= count() * (LEAST + GAP);
+}
+
 void RollPicker::paint(juce::Graphics &g) { g.fillAll(juce::Colour(ui::palette().charcoal)); }
 
 void RollPicker::resized()
 {
 	auto area = getLocalBounds().reduced(PAD);
 	area = area.withHeight(juce::jmin(area.getHeight(), TALLEST));
-	const int width = juce::jmin(CARD, (area.getWidth() + GAP) / instrument::ROLL_KINDS - GAP);
+	const int width = juce::jmin(alone ? WIDEST : CARD, (area.getWidth() + GAP) / juce::jmax(1, count()) - GAP);
 	for (auto &card : cards)
 	{
+		if (!card->isVisible())
+			continue;
 		card->setBounds(area.removeFromLeft(width));
 		area.removeFromLeft(GAP);
 	}
