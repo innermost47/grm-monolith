@@ -853,7 +853,8 @@ if(WIN32)
         src/core/video/windows/Mp4Whole.cpp
         src/core/video/windows/WindowFilmWindows.cpp)
     target_sources(GrmMonolith PRIVATE ${GRM_FILM_SOURCES})
-    set_source_files_properties(${GRM_FILM_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
+    # C++20: what Windows offers to C++ needs its coroutines, and no longer finds the older ones in a recent compiler
+    set_source_files_properties(${GRM_FILM_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON COMPILE_OPTIONS /std:c++20)
     target_link_libraries(GrmMonolith PUBLIC d3d11 dxgi dxguid mfplat mfreadwrite mfuuid dwmapi runtimeobject delayimp)
     target_link_options(GrmMonolith PUBLIC /DELAYLOAD:mfplat.dll /DELAYLOAD:mfreadwrite.dll)
 else()

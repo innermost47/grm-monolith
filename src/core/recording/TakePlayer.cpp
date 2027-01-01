@@ -60,7 +60,7 @@ namespace instrument
 		if (wanted.take == juce::File() || done.load() != asked.load())
 			return wanted.start;
 		const double each = takeRate.load() / juce::jmax(1.0, rate.load());
-		const auto now = wanted.start + std::llround(static_cast<double>(decks[static_cast<std::size_t>(at.load())].heard()) * each);
+		const std::int64_t now = wanted.start + std::llround(static_cast<double>(decks[static_cast<std::size_t>(at.load())].heard()) * each);
 		if (wanted.program == nullptr)
 			return now;
 		const auto from = wanted.program->loopFrom, to = wanted.program->loopTo;

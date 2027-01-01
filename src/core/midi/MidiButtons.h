@@ -14,6 +14,9 @@ namespace instrument
 	// The interface links, the audio thread asks; nothing is locked between them.
 	class MidiButtons
 	{
+		template <class All>
+		static auto &at(All &all, int button) { return all[static_cast<std::size_t>(button)]; } // before whoever calls it: its type is read from here
+
 	public:
 		explicit MidiButtons(MidiRoutes &itsRoutes);
 
@@ -65,8 +68,6 @@ namespace instrument
 
 	private:
 		static constexpr int NOTHING = -1;
-		template <class All>
-		static auto &at(All &all, int button) { return all[static_cast<std::size_t>(button)]; }
 		MidiRoutes &routes;
 		MidiLinks links; // packed
 		std::array<std::atomic<bool>, midibutton::COUNT> follows; // see triggers()
