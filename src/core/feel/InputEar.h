@@ -17,7 +17,8 @@ namespace instrument
 	{
 	public:
 		// byKeys: a key says when each stroke starts (press), the sound says all the rest.
-		explicit InputEar(bool byKeys = false) : keyed(byKeys) {}
+		InputEar() : InputEar(false) {}
+		explicit InputEar(bool byKeys) : keyed(byKeys) {}
 
 		void press() { pressed = feel::EAR_LATE_WINDOWS; }
 		bool waits() const { return pressed > 0; }

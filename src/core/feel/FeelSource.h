@@ -22,7 +22,8 @@ namespace instrument
 		static double odds(double effort) { return FeelRange::odds(effort); }
 		static double effort(double odds) { return FeelRange::effort(odds); }
 
-		explicit FeelSource(const FeelHabits &its = HANDS) : kind(its), expected(reading(its.usual)), usual(expected), known(its.mass) {}
+		FeelSource() : FeelSource(HANDS) {}
+		explicit FeelSource(const FeelHabits &its) : kind(its), expected(reading(its.usual)), usual(expected), known(its.mass) {}
 
 		void forget() { *this = FeelSource(kind); }
 		// A new Play: the phrase is over, the habits stay.

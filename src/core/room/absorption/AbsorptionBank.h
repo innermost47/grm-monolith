@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <initializer_list>
 #include "core/engine/CoreConstants.hpp"
 #include "core/simd/ModalKernels.h"
 #include "models/room/LineLoss.hpp"
