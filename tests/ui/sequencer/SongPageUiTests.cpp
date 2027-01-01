@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 // The words of a song as a page, in the real window: read, clicked, written, pasted, corrected line by line, and followed while it plays.
+#include "core/player/speech/WordReader.h"
+#include "widgets/knobs/Segments.h"
 #include "support/stage/SongStudio.hpp"
 #include "support/stage/VirtualKeyboard.hpp"
 #include "core/dice/NoteDice.h"
@@ -17,6 +19,7 @@ using namespace instrument;
 namespace
 {
 	int failures = 0;
+	Segments *shownSegments(juce::Component &in) { return findVisible<Segments>(in, [](const Segments &one) { return one.isShowing() && one.getName() == "Read as"; }); }
 
 	void check(bool condition, const juce::String &what)
 	{
@@ -54,6 +57,26 @@ namespace
 			frames(*editor);
 		}
 	};
+
+	void spelled()
+	{
+		Page s;
+		const auto line = juce::String::fromUTF8("comme une lune \xc3\xa7" "a manque vraiment");
+		press(*s.editor, "Write the song"); frames(*s.editor);
+		s.keep(line);
+		const auto before = s.text(0);
+		auto *as = shownSegments(*s.editor);
+		check(as != nullptr, "the page says how it reads");
+		if (as == nullptr) return;
+		as->button(1).triggerClick(); frames(*s.editor);
+		check(s.text(0) == juce::String::fromUTF8("comme une lune \xc3\xa7" "a manque vrai-ment"), "read as French, a word is cut where it is heard");
+		press(*s.editor, "Write the song"); frames(*s.editor);
+		s.keep("les amis parlent");
+		as->button(0).triggerClick(); frames(*s.editor);
+		check(s.phrase().spelling == instrument::Spelling::Letters, "and letter by letter again");
+		s.undo(); frames(*s.editor);
+		check(s.phrase().spelling == instrument::Spelling::French && s.text(0) == "les a-mis parlent", "undone, it is French as before: " + s.text(0));
+	}
 
 	void written()
 	{
@@ -452,6 +475,7 @@ int main()
 {
 	juce::ScopedJuceInitialiser_GUI runtime;
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
+	spelled();
 	written();
 	bare();
 	keyed();

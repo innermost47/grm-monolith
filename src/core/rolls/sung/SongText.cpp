@@ -3,6 +3,7 @@
 #include "core/rolls/sung/SongText.h"
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include "core/player/speech/WordReader.h"
 
 namespace instrument
@@ -11,19 +12,25 @@ namespace instrument
 	{
 		constexpr double SLIGHT = 1.0e-6; // quarters
 
-		// The words of a line that were already there keep what the artist made of them.
-		std::vector<SungWord> kept(std::vector<SungWord> words, const std::vector<SungWord> &before)
+		// The words of a line that were already there keep what the artist made of them. Those that were only read are read again: what they say
+		// depends on the words around them.
+		std::vector<SungWord> kept(std::vector<SungWord> words, const std::vector<SungWord> &before, Spelling spelling)
 		{
+			const auto read = WordReader::line(WordReader::text(before), spelling);
+			const auto touched = [&](std::size_t i) { return before[i].chosen || read.size() != before.size() || !(read[i].sounds == before[i].sounds); };
 			std::size_t from = 0;
 			for (auto &word : words)
 			{
 				const auto same = std::find_if(before.begin() + static_cast<std::ptrdiff_t>(from), before.end(), [&](const SungWord &old) { return old.text == word.text && old.holds == word.holds; });
 				if (same == before.end())
 					continue;
-				const bool joins = word.joins;
+				const auto place = static_cast<std::size_t>(same - before.begin());
+				const auto fresh = word;
 				word = *same;
-				word.joins = joins;
-				from = static_cast<std::size_t>(same - before.begin()) + 1;
+				word.joins = fresh.joins;
+				if (!touched(place))
+					word.sounds = fresh.sounds;
+				from = place + 1;
 			}
 			return words;
 		}
@@ -134,6 +141,52 @@ namespace instrument
 				setLine(to, bar, line, words);
 	}
 
+	void SongText::spell(Phrase &phrase, double bar, Spelling spelling)
+	{
+		const auto old = std::exchange(phrase.spelling, spelling);
+		const SongText before(phrase, bar);
+		for (int line = 0; line < before.lines(); ++line)
+		{
+			const auto said = before.words(line);
+			if (said.empty())
+				continue;
+			// Hyphens stand where the other reading cut: words that were only read are whole again, the others stay as they are.
+			const auto read = WordReader::line(WordReader::text(said), old);
+			std::vector<SungWord> words;
+			juce::String typed;
+			const auto flush = [&]
+			{
+				auto fresh = WordReader::line(typed, spelling);
+				words.insert(words.end(), fresh.begin(), fresh.end());
+				typed.clear();
+			};
+			for (std::size_t i = 0; i < said.size();)
+			{
+				std::size_t end = i;
+				while (end + 1 < said.size() && said[end].joins)
+					++end;
+				++end;
+				bool plain = read.size() == said.size();
+				for (std::size_t k = i; k < end && plain; ++k)
+					plain = !said[k].chosen && !said[k].holds && read[k].sounds == said[k].sounds;
+				if (plain)
+				{
+					for (std::size_t k = i; k < end; ++k)
+						typed << juce::String(juce::CharPointer_UTF8(said[k].text.c_str()));
+					typed << (said[end - 1].joins ? "- " : " ");
+				}
+				else
+				{
+					flush();
+					words.insert(words.end(), said.begin() + static_cast<std::ptrdiff_t>(i), said.begin() + static_cast<std::ptrdiff_t>(end));
+				}
+				i = end;
+			}
+			flush();
+			setLine(phrase, bar, line, words);
+		}
+	}
+
 	void SongText::setPage(Phrase &phrase, double bar, const juce::StringArray &typed)
 	{
 		const SongText before(phrase, bar);
@@ -163,7 +216,7 @@ namespace instrument
 				}
 			if (from < before.lines() && from != line)
 				used[static_cast<std::size_t>(from)] = true;
-			page[i] = kept(WordReader::line(wanted), from < before.lines() ? before.words(from) : std::vector<SungWord>{});
+			page[i] = kept(WordReader::line(wanted, phrase.spelling), from < before.lines() ? before.words(from) : std::vector<SungWord>{}, phrase.spelling);
 		}
 		for (int line = 0; line < lines; ++line)
 			if (changed[static_cast<std::size_t>(line)])

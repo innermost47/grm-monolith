@@ -3,6 +3,10 @@
 #include "core/player/speech/WordReader.h"
 #include <algorithm>
 #include <utility>
+#include "core/player/spelling/EnglishSpelling.h"
+#include "core/player/spelling/FrenchSpelling.h"
+#include "core/player/spelling/LetterRules.h"
+#include "core/player/spelling/SyllableCutter.h"
 #include "core/player/speech/SpokenSounds.h"
 
 namespace instrument
@@ -78,18 +82,7 @@ namespace instrument
 		text = text.trimCharactersAtStart(HYPHEN).trimCharactersAtEnd(HYPHEN);
 		word.text = text.toStdString();
 		const auto sounds = soundsOf(text);
-		const auto first = std::find_if(sounds.begin(), sounds.end(), vowel);
-		const auto last = std::find_if(sounds.rbegin(), sounds.rend(), vowel).base();
-		std::size_t places[3] = {};
-		Syllable::Group *groups[] = {&word.sounds.before, &word.sounds.vowels, &word.sounds.after};
-		for (auto it = sounds.begin(); it != sounds.end(); ++it)
-		{
-			const int part = first == sounds.end() || it < first ? 0 : it < last ? 1 : 2;
-			if (part == 1 && !vowel(*it)) // a consonant between two vowels: this was two syllables, the second vowel gives way
-				continue;
-			if (auto &count = places[part]; count < groups[part]->size())
-				(*groups[part])[count++].which = static_cast<std::int8_t>(*it);
-		}
+		word.sounds = SyllableCutter::group(sounds);
 		// An h that ends a syllable only says that its vowel is long.
 		if (word.sounds.vowels[0].which >= 0 && word.sounds.after[0].which == SpokenSounds::find("h"))
 			word.sounds.after = {};
@@ -143,11 +136,61 @@ namespace instrument
 		return parts;
 	}
 
-	std::vector<SungWord> WordReader::line(const juce::String &text)
+	// The words of a line are read together: what one says depends on those around it.
+	std::vector<SungWord> WordReader::spelt(const juce::StringArray &tokens, Spelling spelling)
+	{
+		struct Token { std::vector<int> places, cuts; }; // where its letters stand, and those a hyphen stands before
+		std::vector<SpeltWord> line;
+		std::vector<Token> own;
+		for (const auto &token : tokens)
+		{
+			SpeltWord word;
+			Token one;
+			bool hyphen = false;
+			const auto text = lower(token);
+			for (int i = 0; i < text.length(); ++i)
+			{
+				const auto letter = LetterRules::plain(static_cast<char32_t>(text[i]));
+				word.stops = letter.empty() && text[i] != '-';
+				if (letter.empty())
+				{
+					hyphen |= text[i] == '-';
+					continue;
+				}
+				if (std::exchange(hyphen, false) && !word.letters.empty())
+					one.cuts.push_back(static_cast<int>(word.letters.size()));
+				word.letters += letter;
+				one.places.push_back(i);
+			}
+			line.push_back(std::move(word));
+			own.push_back(std::move(one));
+		}
+		spelling == Spelling::French ? FrenchSpelling::read(line) : EnglishSpelling::read(line);
+		std::vector<SungWord> words;
+		for (std::size_t i = 0; i < line.size(); ++i)
+		{
+			if (line[i].letters.empty()) // a rest, a sign, another alphabet
+			{
+				words.push_back(read(tokens[static_cast<int>(i)]));
+				continue;
+			}
+			auto said = SyllableCutter::cut(tokens[static_cast<int>(i)], own[i].places, own[i].cuts, std::move(line[i].pieces));
+			auto &first = said.front().sounds.before;
+			const bool lets = first[0].which >= 0 && first[1].which != SpokenSounds::find("s") && !SpokenSounds::at(first[0].which).voiced && SpokenSounds::at(first[0].which).area == 0.0;
+			first[0].puffed = spelling == Spelling::English && lets; // an English word opens its p, t and k with a breath
+			said.back().joins = tokens[static_cast<int>(i)].endsWith(HYPHEN);
+			words.insert(words.end(), std::make_move_iterator(said.begin()), std::make_move_iterator(said.end()));
+		}
+		return words;
+	}
+
+	std::vector<SungWord> WordReader::line(const juce::String &text, Spelling spelling)
 	{
 		std::vector<SungWord> words;
 		auto tokens = juce::StringArray::fromTokens(text, " \t\r\n", "");
 		tokens.removeEmptyStrings();
+		if (spelling != Spelling::Letters)
+			return spelt(tokens, spelling);
 		for (const auto &token : tokens)
 		{
 			if (token == HOLD)

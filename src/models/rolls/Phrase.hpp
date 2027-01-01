@@ -14,6 +14,7 @@
 #include "models/rolls/PhraseNote.hpp"
 #include "models/rolls/SongDice.hpp"
 #include "models/sequencer/Quantize.hpp"
+#include "models/speech/Spelling.hpp"
 
 namespace instrument
 {
@@ -51,6 +52,7 @@ namespace instrument
 		bool flute = false; // written as a flute is played: its fingers, then its breath and its lips
 		bool voice = false; // written as a voice sings: a syllable on each note, one after the other, notes that touch on one breath
 		std::vector<SungWord> waiting{}; // words that have no note yet, in their order
+		Spelling spelling = Spelling::Letters; // how its words are read when they are typed
 		SongDice dice{}; // what its words were drawn with
 		bool paint = false, detached = false, legacyLine = false;
 		double paintStep = SEQ_STEP_IN_QUARTERS; // negative follows the bar

@@ -120,7 +120,7 @@ namespace instrument
 			const auto heard = data.heardOn(m), pattern = heard.valid() ? heard : data.shown(m);
 			const auto phrase = data.phrases.get(pattern);
 			const bool notes = phrase != nullptr && !phrase->notes.empty();
-			if (recording || phrase == nullptr || !phrase->voice || !phrase->dice.renews || phrase->dice.tongue == nullptr || phrase->locked[NOTE_LANE] || (notes && (!data.isPlaying.load() || !data.hears(pattern))))
+			if (recording || phrase == nullptr || !phrase->voice || !phrase->dice.renews || !phrase->dice.speaks() || phrase->locked[NOTE_LANE] || (notes && (!data.isPlaying.load() || !data.hears(pattern))))
 			{
 				song = {};
 				continue;

@@ -54,7 +54,7 @@ namespace instrument
 				}
 				// Many notes on one body: together they hold it no more than ANSWERING_HOLD threads would, or it would no longer be free to ring.
 				const double most = ANSWERING_HOLD * SYMPATHY_STIFFNESS_RATIO * others.stiffness[b];
-				const double spring = now * holds[a] * std::min(1.0, most / std::max(others.held[b], most));
+				const double spring = now * holds[a] * (1.0 - others.gone[b]) * std::min(1.0, most / std::max(others.held[b], most));
 				const double force = spring * (others.moves[b] - moves);
 				forces[a] += force;
 				others.push[b] -= force;

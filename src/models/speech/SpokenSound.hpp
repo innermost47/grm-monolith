@@ -36,6 +36,7 @@ namespace instrument
 		bool breathes;		// after a sound without voice, it has none either as it begins
 		Ask palate;			// 0 shut, 1 as wide as the widest nasal vowel
 		double usual;		// ms, how long it lasts in a sentence
+		bool sided;			// the air goes by the two sides of the tongue
 	};
 
 	// One sound at its time.

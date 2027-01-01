@@ -3,6 +3,7 @@
 #pragma once
 #include "core/player/speech/OrganNetwork.h"
 #include "models/speech/MouthOrder.hpp"
+#include "models/speech/SpeechManner.hpp"
 
 namespace instrument
 {
@@ -20,6 +21,7 @@ namespace instrument
 		// How the player holds the mouth: where a vowel without a name stands. The height of the larynx, the soft palate and the ring of the tube are theirs whatever is said.
 		// `opens`: how much further than its vowel the jaw goes, of its travel.
 		void hold(const MouthGesture &organs, double opens = 0.0);
+		void speaks(const SpeechManner &how); // how clearly it speaks
 		double now() const { return 0.001 * clock; } // s, since start()
 		const MouthOrder &next(const GlottisNow &glottis); // the order of the coming millisecond
 		bool speaks() const; // something is said now, or about to be
@@ -36,10 +38,12 @@ namespace instrument
 		};
 		struct Line { SoundOnTime sound; int from, to; };
 		void plan();
+		int startOf(int line) const; // ms, when its stroke sets out: in a cluster, during the one before
 		void claimBody(const Line &line);
-		void claimStroke(const Line &line, int with);
+		void claimStroke(int line, int with);
 		double gapAt(int ms, const GlottisNow &glottis) const;
 		const Line *lineAt(int ms) const;
+		const SpokenSound *consonantAt(int ms) const;
 		const SpokenSound *beating(int with) const; // the sound now near whose shutter the breath beats
 
 		int who = 0, count = 0, clock = 0, planned = 0, plannedFrom = 0;
@@ -52,7 +56,9 @@ namespace instrument
 		struct Way { double at[HOP] = {}; OrganNetwork::Past past; };
 		Way body[5], palate, shut[SHUTTERS], shape[SHUTTERS][4];
 		bool busy[SHUTTERS] = {};
-		Slow tongue, gap, flow;
+		SpeechManner manner;
+		Slow tongue, gap, flow, edges, room, oral;
+		int edging = ShutTip; // what shuts the middle while the air goes by its edges
 		double gapBefore = 0.0, gapNow = 0.0;
 		MouthOrder order;
 	};

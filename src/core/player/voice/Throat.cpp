@@ -31,6 +31,7 @@ namespace instrument
 		constexpr double RIM_DAMPING = 0.1, RIM_TOP_DAMPING = 0.3, RIM_STRING = 0.6, RIM_RAGGED = 0.15; // estimates
 		constexpr double EDDIES = 4000.0; // Hz: a jet as long as it is wide makes little noise above (estimate)
 		constexpr double WET = 6.0;		  // how much louder a jet is that strikes flesh at once (estimate)
+		constexpr double ASIDE[] = {1.0, -1.0, 2.0}, COMES = 0.05, GONE = 1e-4; // of the spread between pairs; s
 		constexpr double SOFT = 1.5;	  // cushions differ more than cords do (estimate)
 
 		double loss(double opening) { return JET_LOSS * anatomy::AIR_DENSITY / (2.0 * opening * opening); }
@@ -59,6 +60,8 @@ namespace instrument
 		folds.reset();
 		ventricular = {};
 		rim = {};
+		others = {};
+		beating = 0.0;
 		ventricular.apart = ventricular.goal = APART;
 		rim.apart = rim.goal = RIM_APART;
 		rim.folds.ragged(RIM_RAGGED);
@@ -80,9 +83,28 @@ namespace instrument
 	void Throat::sing(const ThroatHold &hold)
 	{
 		const auto &body = physique::PEOPLE[who];
-		if (hold.hz != held.hz || hold.size != held.size)
-			folds.hold(FoldMuscles::reach(body.folds.times(hold.size), hold.hz, SPOKEN));
+		if (hold.hz != held.hz || hold.size != held.size || hold.weight != held.weight || hold.flesh.density != held.flesh.density || hold.flesh.damping != held.flesh.damping || hold.flesh.hardness != held.flesh.hardness)
+		{
+			auto flesh = SPOKEN;
+			flesh.mucosa *= hold.weight;
+			flesh.ligament *= hold.weight;
+			flesh.contact *= hold.flesh.hardness;
+			for (double *loses : {&flesh.lowerDamping, &flesh.upperDamping, &flesh.bodyDamping})
+				*loses *= hold.flesh.damping;
+			auto cords = FoldMuscles::reach(body.folds.times(hold.size), hold.hz, flesh);
+			// Heavier, they are pulled as much harder: the note is the same, the breath has more to move.
+			for (double *part : {&cords.lowerMass, &cords.upperMass, &cords.bodyMass, &cords.lowerSpring, &cords.upperSpring, &cords.bodySpring, &cords.link, &cords.lowerString, &cords.upperString, &cords.bodyString})
+				*part *= hold.flesh.density;
+			folds.hold(cords);
+			for (auto &pair : others)
+				pair.folds.hold(cords);
+		}
 		folds.untwin(hold.unlike);
+		for (std::size_t i = 0; i < others.size(); ++i) // higher, lower, higher still
+		{
+			others[i].folds.untwin(hold.unlike);
+			others[i].ratio = std::exp2(hold.flesh.spread * ASIDE[i]);
+		}
 		ventricular.draw(hold.squeeze > 0.0, hold.squeezed, APART);
 		if (hold.squeeze > 0.0)
 		{
@@ -126,7 +148,7 @@ namespace instrument
 
 	bool Throat::closed() const { return aside < CLOSED; }
 
-	double Throat::threshold() const { return leastPressure(who, held.hz * held.size); }
+	double Throat::threshold() const { return leastPressure(who, held.hz * held.size) * std::sqrt(std::max(1.0, held.flesh.density * held.flesh.damping)); }
 
 	void Throat::listen(double wanted)
 	{
@@ -166,8 +188,25 @@ namespace instrument
 		fresh = false;
 		const double away = aside * WIDE_OPEN * physique::PEOPLE[who].folds.length * held.size;
 		folds.adduct(0.0, behind + away);
-		const double slit = std::max(folds.area(), SMALLEST_OPENING), area = slit + opening;
-		const double under = push - anatomy::LUNG_RESISTANCE * flow - windpipe.pressure();
+		double ways = folds.area();
+		for (std::size_t i = 0; i < others.size(); ++i)
+		{
+			auto &pair = others[i];
+			const double wanted = held.flesh.pairs > static_cast<int>(i) + 1 ? 1.0 : 0.0;
+			if (wanted == 0.0 && pair.there < GONE)
+			{
+				pair.there = 0.0;
+				continue;
+			}
+			if (pair.there == 0.0)
+				pair.folds.reset();
+			pair.there += dt / COMES * (wanted - pair.there);
+			pair.folds.adduct(0.0, behind + away);
+			ways += pair.there * pair.folds.area();
+		}
+		const double slit = std::max(ways, SMALLEST_OPENING), area = slit + opening;
+		beating = windpipe.pressure();
+		const double under = push - anatomy::LUNG_RESISTANCE * flow - beating;
 
 		// Both tubes answer this sample's flow at once: solve Bernoulli with their impedance. The air goes by two ways, between the folds
 		// and between the cartilages: each hisses by itself.
@@ -199,6 +238,9 @@ namespace instrument
 		const double stretch = tension * bend * nerve, step = dt / FOLD_STEPS, squared = flow * std::abs(flow);
 		const double before = under - windpipe.impedance() * flow, beyond = above + impedance * flow, middle = beyond + outer * squared, between = middle + upper * squared;
 		folds.move(before, between, stretch * stretch, step, FOLD_STEPS);
+		for (auto &pair : others)
+			if (pair.there > 0.0)
+				pair.folds.move(before, between, stretch * stretch * pair.ratio * pair.ratio, step, FOLD_STEPS);
 		if (ventricular.drawn)
 			ventricular.folds.move(between, middle, bend * bend, step, FOLD_STEPS);
 		if (rim.drawn)

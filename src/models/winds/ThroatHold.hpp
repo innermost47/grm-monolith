@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/winds/VoiceFlesh.hpp"
 
 namespace instrument
 {
@@ -17,5 +18,7 @@ namespace instrument
 		double rim = 0.0;		  // Hz, of the aryepiglottic folds, the rim of the tube above; 0 when they stand apart
 		double rimmed = 0.0;	  // m, half of what is left between them and the epiglottis, less than nothing when pressed on it
 		double firm = 1.0;		  // of the gap, what is left of it while the voice does not beat yet (OnsetGrip)
+		double weight = 1.0;	  // of the soft layers of the folds, how deep they are against those of this person
+		VoiceFlesh flesh;
 	};
 }

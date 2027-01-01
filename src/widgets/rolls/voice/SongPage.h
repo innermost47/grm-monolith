@@ -7,6 +7,7 @@
 #include "core/rolls/tongue/SongDicer.h"
 #include "widgets/rolls/phrase/PhraseSheet.h"
 #include "widgets/rolls/voice/SongDicePanel.h"
+#include "widgets/knobs/Segments.h"
 #include "widgets/rolls/voice/SongField.h"
 #include "widgets/rolls/voice/SongKeys.h"
 #include "widgets/rolls/voice/SongLine.h"
@@ -36,8 +37,9 @@ private:
 	void away();
 	void keep(const juce::StringArray &typed);
 	void choose(int place);
+	void read(instrument::Spelling as); // the whole song, by another spelling
 	void roll(bool newTongue, int line, const std::function<void(instrument::SongDice &)> &before = {}); // other words, on one line or on every one
-	void more(bool newTongue); // lines, under those that are there
+	void more(bool newTongue, const std::function<void(instrument::SongDice &)> &before = nullptr); // lines, under those that are there
 	instrument::SongDicer::Time time() const;
 	void choose(const std::function<void(instrument::SongDice &)> &change, bool thrown); // a setting of the dice, and another verse with it
 	std::shared_ptr<const instrument::Tongue> nearestTongue() const; // that this track already speaks elsewhere
@@ -54,6 +56,7 @@ private:
 	std::vector<std::unique_ptr<SongLine>> lines;
 	SongField field;
 	juce::TextButton pen{"Write"};
+	Segments spelling{"Read as", {"Any letters", "French", "English"}};
 	std::unique_ptr<SongKeys> keys;
 	std::unique_ptr<SongDicePanel> dice;
 	juce::Rectangle<int> hint;

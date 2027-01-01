@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <array>
 #include "core/player/AirwayLoad.h"
 #include "core/player/Ear.h"
 #include "core/player/voice/OnsetGrip.h"
@@ -28,6 +29,7 @@ namespace instrument
 		// it hears it. The folds move aside while the singer is `inhaling`. The flow into the mouth, m^3/s.
 		double pass(double above, double impedance, double bend, double push, double nerve, bool inhaling);
 		bool closed() const; // the folds are back in the airway, ready for the breath
+		double below() const { return beating; } // Pa, what the folds make beat in the windpipe
 		double tuned() const { return tension; }
 
 	private:
@@ -45,6 +47,10 @@ namespace instrument
 		double dt = 1.0 / 192000.0;
 		AirwayLoad windpipe;
 		SlicedFolds folds;
+		// Another pair beside the first, which comes and goes little by little.
+		struct Pair { SlicedFolds folds; double there = 0.0, ratio = 1.0; };
+		std::array<Pair, VoiceFlesh::MOST_PAIRS - 1> others;
+		double beating = 0.0;
 		Curtain ventricular, rim;
 		ThroatHold held;
 		bool fresh = true; // nothing has been sung since start(): the throat takes its shape at once

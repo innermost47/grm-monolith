@@ -39,9 +39,12 @@ SongDicePanel::SongDicePanel(juce::Colour ink)
 	renew.onClick = [this] { onRenew(!shown.renews); };
 	renew.setColour(juce::TextButton::buttonOnColourId, juce::Colour(p.goldLight));
 	renew.setColour(juce::TextButton::textColourOnId, juce::Colour(p.obsidian));
+	bols.onClick = [this] { onBols(); };
+	bols.setColour(juce::TextButton::buttonOnColourId, juce::Colour(p.goldLight));
+	bols.setColour(juce::TextButton::textColourOnId, juce::Colour(p.obsidian));
 	rhymes.setLit(ink, juce::Colour(p.obsidian));
 	rhymes.onChoose = [this](int one) { onScheme(static_cast<RhymeScheme>(one)); };
-	for (auto *button : {&verse, &tongue, &more, &renew})
+	for (auto *button : {&verse, &tongue, &more, &renew, &bols})
 	{
 		button->setMouseClickGrabsKeyboardFocus(false);
 		addAndMakeVisible(button);
@@ -59,6 +62,7 @@ void SongDicePanel::explain()
 	const auto say = [&](juce::SettableTooltipClient &one, const char *does) { one.setTooltip(closed ? why : juce::String(does)); };
 	say(verse, "Other words, in the same tongue. The lines that are locked stay, and are still answered.");
 	say(tongue, "Another tongue, that nobody speaks: its sounds, its syllables, its words. And a verse said in it.");
+	say(bols, "What tabla players say: each note is a stroke, and says its name. Tongue goes back to words.");
 	say(more, room ? "Four more lines under the song, in the same tongue, that answer each other. Those that are there stay as they are."
 				   : "The page is full: some of its lines have to go before others come");
 	say(renew, shut == Shut::Lines ? "Every line is locked: none of them can change. Open the padlock of a line." : "The words change each time the song comes round, once they have been sung");
@@ -67,8 +71,9 @@ void SongDicePanel::explain()
 
 void SongDicePanel::show(const instrument::SongDice &dice, Shut now, bool hasRoom)
 {
-	for (auto *part : std::initializer_list<juce::Component *>{&verse, &tongue, &rhymes})
+	for (auto *part : std::initializer_list<juce::Component *>{&verse, &tongue, &bols, &rhymes})
 		part->setEnabled(now == Shut::Open || now == Shut::Lines);
+	rhymes.setEnabled(rhymes.isEnabled() && !dice.bols); // strokes do not rhyme
 	more.setEnabled(hasRoom && now != Shut::Notes);
 	renew.setEnabled(now == Shut::Open || (now != Shut::Notes && dice.renews)); // what is on can still be turned off
 	if ((std::exchange(shut, now) != now) | (std::exchange(room, hasRoom) != hasRoom))
@@ -81,7 +86,13 @@ void SongDicePanel::show(const instrument::SongDice &dice, Shut now, bool hasRoo
 	shown = dice;
 	rhymes.choose(static_cast<int>(dice.scheme), false);
 	renew.setToggleState(dice.renews, juce::dontSendNotification);
-	if (dice.tongue == nullptr)
+	bols.setToggleState(dice.bols, juce::dontSendNotification);
+	if (dice.bols)
+	{
+		sounds = "dha dhin na tin ta ge ka ti ra ki ta";
+		habits = "What tabla players say, a stroke a note";
+	}
+	else if (dice.tongue == nullptr)
 	{
 		sounds = "For whoever has no words yet:";
 		habits = "a tongue that nobody speaks";
@@ -100,6 +111,7 @@ void SongDicePanel::show(const instrument::SongDice &dice, Shut now, bool hasRoo
 void SongDicePanel::resized()
 {
 	auto area = getLocalBounds().withTrimmedTop(TITLE);
+	bols.setBounds(getLocalBounds().removeFromTop(TITLE).removeFromRight(RENEW).reduced(0, 2));
 	auto row = area.removeFromTop(BUTTON);
 	more.setBounds(row.removeFromRight(RENEW)); // over the other one of that width
 	row.removeFromRight(GAP);

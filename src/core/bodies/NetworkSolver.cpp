@@ -131,6 +131,16 @@ namespace instrument
 			const PitchLine usual;
 			m.vocal.line = {m.vocal.style == vocal::Words, s.get(p + vocal::SLIDE_ID, static_cast<float>(100.0 * usual.slide)) / 100.0, s.get(p + vocal::SCOOP_ID, static_cast<float>(usual.scoop)),
 				s.get(p + vocal::VIBRATO_ID, static_cast<float>(usual.vibrato))};
+			const SpeechManner plain;
+			const auto share = [&](const char *id, double usualShare) { return s.get(p + id, static_cast<float>(100.0 * usualShare)) / 100.0; };
+			m.vocal.manner = {share(vocal::ARTICULATION_ID, plain.articulation), share(vocal::PUSH_ID, plain.push), share(vocal::RELEASED_ID, plain.release), share(vocal::SIDES_ID, plain.sides),
+				share(vocal::ENDINGS_ID, plain.endings), share(vocal::TEETH_ID, plain.teeth), share(vocal::TREMBLE_ID, plain.tremble), share(vocal::WEIGHT_ID, plain.weight),
+				share(vocal::ROOM_ID, plain.room), share(vocal::BLEND_ID, plain.blend), share(vocal::QUICK_ID, plain.quick), share(vocal::TIP_ID, plain.tip), share(vocal::GROOVE_ID, plain.groove), share(vocal::MURMUR_ID, plain.murmur),
+				share(vocal::STRIKE_ID, plain.attack), share(vocal::READY_ID, plain.ready), share(vocal::SEAL_ID, plain.seal)};
+			const VoiceFlesh person;
+			m.vocal.flesh = {share(vocal::LARYNX_ID, person.larynx), share(vocal::THROAT_WIDTH_ID, person.throat), share(vocal::SOFTNESS_ID, person.softness), share(vocal::CHEST_ID, person.chest),
+				1 + static_cast<int>(std::lround(s.get(p + vocal::PAIRS_ID, 0.0f))), s.get(p + vocal::SPREAD_ID, static_cast<float>(1200.0 * person.spread)) / 1200.0,
+				share(vocal::DENSITY_ID, person.density), share(vocal::DAMPING_ID, person.damping), share(vocal::HARDNESS_ID, person.hardness)};
 			m.harmonic = s[p + vocal::HARMONIC_ID];
 			m.singer = static_cast<int>(s.get(p + vocal::SINGER_ID, SingerMan));
 			m.breathing = static_cast<Breathing>(std::clamp(static_cast<int>(s.get(p + breath::PARAMETER, 0.0f)), 0, BREATHING_COUNT - 1));

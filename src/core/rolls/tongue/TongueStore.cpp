@@ -91,6 +91,8 @@ namespace instrument
 		xml.setAttribute("rhymes", SCHEMES[static_cast<int>(dice.scheme)]);
 		if (dice.renews)
 			xml.setAttribute("renews", true);
+		if (dice.bols)
+			xml.setAttribute("bols", true);
 		juce::StringArray kept;
 		for (const int line : dice.kept)
 			kept.add(juce::String(line));
@@ -119,6 +121,7 @@ namespace instrument
 			return dice;
 		dice.scheme = static_cast<RhymeScheme>(indexOf(SCHEMES, static_cast<int>(std::size(SCHEMES)), xml->getStringAttribute("rhymes"), 0));
 		dice.renews = xml->getBoolAttribute("renews");
+		dice.bols = xml->getBoolAttribute("bols");
 		for (const auto &line : juce::StringArray::fromTokens(xml->getStringAttribute("kept"), " ", ""))
 			if (line.isNotEmpty())
 				dice.kept.insert(juce::jlimit(0, SungWord::MOST_LINES - 1, line.getIntValue()));

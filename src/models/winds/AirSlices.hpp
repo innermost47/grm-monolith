@@ -35,6 +35,7 @@ namespace instrument
 		double inertia, laminar, friction, shedding, jet, lag; // of what crosses between two slices
 		double spring, around, length, heaped;				   // of what each holds
 		double dt, soft, sliding;							   // sliding: 1 on the way from one order to the next, 0 there
+		double yields = 1.0;								   // how much softer the walls are than a relaxed cheek
 	};
 	struct MouthSums { double given, growth, area; }; // over all the slices
 }

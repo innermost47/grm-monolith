@@ -15,7 +15,7 @@ public:
 	enum class Shut { Open, Lines, Full, Notes };
 	void show(const instrument::SongDice &dice, Shut now, bool hasRoom);
 
-	std::function<void()> onVerse, onTongue, onMore;
+	std::function<void()> onVerse, onTongue, onMore, onBols;
 	std::function<void(instrument::RhymeScheme)> onScheme;
 	std::function<void(bool)> onRenew;
 
@@ -24,7 +24,7 @@ public:
 	static constexpr int HEIGHT = 122; // px
 
 private:
-	juce::TextButton verse{"Verse"}, tongue{"Tongue"}, more{"More lines"}, renew{"New each turn"};
+	juce::TextButton verse{"Verse"}, tongue{"Tongue"}, more{"More lines"}, renew{"New each turn"}, bols{"Tabla"};
 	Segments rhymes{"Rhymes", {"AABB", "ABAB", "AABA"}};
 	void explain();
 	instrument::SongDice shown;

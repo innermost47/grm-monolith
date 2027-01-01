@@ -16,6 +16,7 @@ namespace instrument
 		constexpr double ACTIVE = 0.5;					 // of the pitch against the tension: a string goes as its root
 		constexpr double TWINS = 0.012;					 // how unlike the two folds of a person are (estimate)
 		constexpr double HEART = 0.0022, HEART_AT = 120.0, HEART_LONG = 70.0, HEART_MEAN = 0.22; // of the pitch, ms, ms
+		constexpr double EASING = 0.02; // of the way, each millisecond
 		constexpr double SLOWEST = 780.0, FASTEST = 960.0; // ms between two beats
 	}
 
@@ -66,6 +67,7 @@ namespace instrument
 	void Nerves::start(double unsure)
 	{
 		wavers = unsure;
+		ease = wanted;
 		both = closing = {};
 		pushing = {1.0};
 		prepare(left, 150, 22.0);
@@ -81,6 +83,7 @@ namespace instrument
 
 	void Nerves::next()
 	{
+		ease += EASING * (wanted - ease);
 		const double drive = 1.0 + COMMON * both.next(normal());
 		step(left, drive);
 		step(right, drive);
@@ -88,7 +91,7 @@ namespace instrument
 		step(belly, 1.0 + COMMON * pushing.next(normal()));
 		clock = clock + 1.0 >= beat ? 0.0 : clock + 1.0;
 		const double after = (clock - HEART_AT) / HEART_LONG;
-		tuned = std::pow(0.5 * (left.pull + right.pull), ACTIVE * wavers) * (1.0 + HEART * (std::exp(-after * after) - HEART_MEAN));
-		apart = own + 0.5 * ACTIVE * wavers * (left.pull - right.pull);
+		tuned = std::pow(0.5 * (left.pull + right.pull), ACTIVE * wavers * ease) * (1.0 + ease * HEART * (std::exp(-after * after) - HEART_MEAN));
+		apart = own + 0.5 * ACTIVE * wavers * ease * (left.pull - right.pull);
 	}
 }

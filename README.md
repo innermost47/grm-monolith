@@ -256,6 +256,14 @@ The **Mouth** page of Focus shows all of it: a table of every consonant the mode
 
 **The line from note to note.** Whoever sings words leaves a note softly and lands on the next one softly, as muscles do: a long way takes longer, a run is slid through faster, and no voice goes quicker than people were measured to (Xu & Sun, 2002). On the **Voice** page, **Slide** goes from that limit to a long portamento, **Scoop** says how far under its note a firm voice begins, a soft one beginning nearer, and **Vibrato** how wide a held note swings once it has settled. With **Phrasing**, the breath opens and then thins inside each note.
 
+**How words are said.** On the **Words** page of Focus, **Articulation** goes from a mouth that chews its words to one that reaches every place, **Consonant Push** leans the breath on consonants, **p t k Breath** says how long they wait before the voice comes, **Side Air** lets an l go by the two sides of the tongue, **Endings** lets a last p, t or k be heard, and **Teeth** brings the two rows together. **Blend** lets the tongue go to its vowel during the consonant, **Tongue Speed** says how fast a mouth shuts and lets go, **Vowel Room** how open a vowel stays, **b d g Voice** how much the voice goes on behind a shut mouth, **Tongue Tip** and **Groove** where and how an s hisses. **Belly Attack** loads the breath behind a mouth that is shut, as the P of a didgeridoo does, and lets it go at once; **Ready Mouth** takes away the wait between the key and the word, and **Nose Shut** keeps the air of a t, a k or a g from leaking by the nose.
+
+**What a voice is made of.** The **Throat** page of Focus has the colour of the voice: **Larynx Width** and **Throat Width**, **Soft Flesh** from bone to jelly, and **Chest**, what comes out by the ribs. Its vocal folds may be nobody's: one to four pairs side by side, **Pair Spread** apart, lighter or heavier, limp or ringing, soft or hard at the edges. **Tremble** is what nerves do to a note that is held, and **Fold Weight** goes from light vocal folds to heavy ones.
+
+**French and English.** Under the song, **Any letters**, **French** or **English** says how typed words become sounds. French keeps its silent letters silent and lends a consonant to the next word; English knows its commonest words and guesses the others. Words are cut where a syllable is heard, and sounds set by hand stay as they are.
+
+**Tabla syllables.** On the **Words** side of the Voice roll, **Tabla** writes what tabla players say, a stroke a note: dha dhin na tin, ti ra ki ta where the notes run. The cycle follows the bar, and the keys sing it too, a key a stroke.
+
 **From calm to growl.** On a singer who sings words, the **Modulation wheel** set on **Calm to growl** moves the whole body along one road: at the bottom a low, airy, straight voice, then a plain one, then one that pushes, opens its jaw and swings wider, and at the very top the rim of the larynx closes over the folds and growls. How hard a key is struck still gives the breath, so a calm voice can be strong and a stirred one soft. **Feeling** is where the wheel starts from, and where the voice stays without one. On the highest notes, the growl covers the pitch.
 
 **Phrasing** lets the singer's hand beat time: the breath leans on every beat of the bar, most of all on the first, at the tempo and the signature of the song. Where a text or a roll says that a phrase ends, the voice also falls and lets a little air through. At zero, or with the music stopped, nothing is added.
@@ -589,7 +597,7 @@ A folder is a subject, and a subject has the same name everywhere: the room is `
 | `drums` | heads, shells, snares, jingles, the hand that strikes |
 | `winds` | flutes, and how a voice is solved |
 | `drones` | the notes a module holds under a melody, and what starts them |
-| `player` | the one who plays: lungs, mouth, nose; `player/voice` for the vocal folds and the air of the mouth, `player/speech` for what the mouth is told to say |
+| `player` | the one who plays: lungs, mouth, nose; `player/voice` for the vocal folds and the air of the mouth, `player/speech` for what the mouth is told to say, `player/spelling` for how French and English are read |
 | `room` | reflections, reverberation; `room/absorption`, and `room/keys` for a room that changes with the key |
 | `feel` | how the instrument listens: ears, energy, pulse, figures, pace; `feel/answer` is what it plays in return |
 | `rolls` | phrases and piano rolls |

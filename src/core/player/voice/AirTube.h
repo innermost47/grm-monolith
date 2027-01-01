@@ -4,6 +4,7 @@
 #include <array>
 #include "core/player/voice/Flutter.h"
 #include "core/player/voice/Turbulence.h"
+#include "models/speech/MouthOrder.hpp"
 #include "models/winds/AirSlices.hpp"
 
 namespace instrument
@@ -20,6 +21,8 @@ namespace instrument
 		// `piston` the flow a moving larynx pushes (m^3/s).
 		void shape(const AirwayShape &mouth, double velum, double obstacle, double piston);
 		void flutter(const MouthFlutter &asked); // as often, after the walls
+		void soften(double walls) { softer = walls; } // than a relaxed cheek
+		void sides(const SideWays &asked); // as often
 		double above() const; // Pa over the glottis, for no flow out of it
 		double impedance() const { return answer; }
 		double next(double glottis); // m^3/s in; Pa, a metre away, out
@@ -43,6 +46,10 @@ namespace instrument
 			double push(double flow, double drive, double area, double step, double dt, double exact = 0.0);
 			double release(double flow); // and the air of the room, that it moves
 		};
+		// A way along one edge of the tongue: air that goes in, a little that is squeezed half way, air that goes out. The two are not as long, and
+		// what stands still over the tongue between them takes its own notes from the sound (Zhang & Espy-Wilson, JASA 115, 2004).
+		struct SideWay { double in = 0.0, held = 0.0, out = 0.0; };
+		void slip(double push, double hurried);
 		double hissing();
 		void beat();
 		void join(double push, const double *before);
@@ -59,5 +66,10 @@ namespace instrument
 		struct Flesh { double area = 1e-4, growth = 0.0; }; // of the mouth, m^2, m^2/s
 		std::array<Flesh, 2> around;						 // what beats, as it would be without it
 		Flutter loose;
+		std::array<SideWay, 2> edges;
+		Muscle parts;
+		double softer = 1.0, yields = 1.0;
+		double parted = 0.0;
+		int parting = 26, meeting = 33; // slices
 	};
 }

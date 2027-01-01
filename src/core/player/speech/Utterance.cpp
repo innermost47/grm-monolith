@@ -17,6 +17,7 @@ namespace instrument
 		constexpr double BRIEF = 0.06;	// s, of that when another syllable waits: still a vowel (estimate)
 		constexpr double CATCH = 0.12;	// s, at most, that a syllable waits for the one before (estimate)
 		constexpr double PRESSED = 0.6; // of its time: a consonant after such a wait, still clear (estimate)
+		constexpr double MADE = 0.75; // of a first consonant, at the most, before it is heard (estimate)
 		constexpr double GOES = 0.06;	// s, for the breath of a last consonant to be heard as it lets go (estimate)
 
 		double sumOf(const Syllable::Group &group, int first = 0)
@@ -27,7 +28,7 @@ namespace instrument
 			return sum;
 		}
 
-		const Syllable::Sound &lastOf(const Syllable::Group &group)
+		template <class Group> auto &lastOf(Group &group)
 		{
 			int last = 0;
 			while (last + 1 < Syllable::MOST && group[last + 1].which >= 0)
@@ -35,11 +36,11 @@ namespace instrument
 			return group[last];
 		}
 
-		double say(Diction &mouth, const Syllable::Group &group, int first, double at, double share)
+		double say(Diction &mouth, const Syllable::Group &group, int first, double at, double share, double opening = 1.0)
 		{
 			for (int i = first; i < Syllable::MOST && group[i].which >= 0; ++i)
 			{
-				const double until = at + share * Utterance::lengthOf(group[i]);
+				const double until = at + share * (i == first ? opening : 1.0) * Utterance::lengthOf(group[i]);
 				mouth.say({group[i].which, at, until, group[i].puffed, group[i].placed, group[i].spot});
 				at = until;
 			}
@@ -81,8 +82,9 @@ namespace instrument
 		return std::clamp(over, now, latest);
 	}
 
-	void Utterance::begin(Diction &mouth, const Syllable &next, double lead)
+	void Utterance::begin(Diction &mouth, const Syllable &next, double lead, double ready)
 	{
+		const bool silent = !holding && after(left) <= 0.0 && (ending ? over <= mouth.now() : left.silent());
 		if (next.tied && !ending)
 		{
 			left.after = next.after[0].which >= 0 ? next.after : left.after;
@@ -99,18 +101,18 @@ namespace instrument
 			since = holding && !ending ? std::max(now, since + HELD * lengthOf(lastOf(left.before))) : settle(mouth, now);
 		const double owed = ending ? 0.0 : after(left), wanted = owed + sumOf(next.before);
 		if (lead < 0.0)
-			return follow(mouth, next, since, since > now && wanted > 0.0 && !holding ? std::clamp(1.0 - (since - now) / wanted, PRESSED, 1.0) : 1.0);
+			return follow(mouth, next, since, since > now && wanted > 0.0 && !holding ? std::clamp(1.0 - (since - now) / wanted, PRESSED, 1.0) : 1.0, silent ? 1.0 - MADE * ready : 1.0);
 		const double share = wanted <= lead ? 1.0 : std::max(LEAST, lead / wanted), from = now + lead - wanted * share;
 		follow(mouth, next, std::max(since, from), since > from && wanted > 0.0 ? std::clamp((now + lead - since) / wanted, LEAST, share) : share);
 	}
 
-	void Utterance::follow(Diction &mouth, const Syllable &next, double at, double share)
+	void Utterance::follow(Diction &mouth, const Syllable &next, double at, double share, double first)
 	{
 		if (!ending)
 			at = close(mouth, at, share);
 		mouth.end(at);
 		since = at;
-		at = say(mouth, next.before, 0, at, share);
+		at = say(mouth, next.before, 0, at, share, first);
 		opened = at;
 		const bool vowel = next.vowels[0].which >= 0;
 		if (vowel || next.before[0].which < 0)
@@ -124,19 +126,30 @@ namespace instrument
 			mouth.say({sound.which, since, Diction::UNKNOWN, sound.puffed});
 		}
 		left = next;
+		puff = 0.0;
 		whole = next.before[0].which >= 0 || after(next) > 0.0;
 		ending = false;
 	}
 
-	double Utterance::finish(Diction &mouth)
+	double Utterance::finish(Diction &mouth, double breathes)
 	{
 		if (ending)
-			return std::max(0.0, over - mouth.now());
+			return std::max(0.0, over + puff - mouth.now());
 		if (!holding)
 		{
 			shut = whole ? std::max(mouth.now(), opened + WHOLE) : mouth.now();
+			if (left.after[0].which >= 0) // what shuts the mouth without voice opens it again, or nobody hears which it was
+			{
+				auto &sound = lastOf(left.after);
+				const auto &what = SpokenSounds::at(sound.which);
+				if (breathes > 0.0 && !what.vowel && !what.voiced && what.area == 0.0)
+				{
+					sound.puffed = true;
+					puff = 2.0 * GOES * breathes;
+				}
+			}
 			over = close(mouth, shut, 1.0);
-			return over - mouth.now();
+			return over + puff - mouth.now();
 		}
 		// The consonant that was held lets go, and is the end of the word.
 		ending = true;
@@ -147,7 +160,7 @@ namespace instrument
 		mouth.end(since);
 		mouth.say({sound.which, since, until, sound.puffed || !voiced});
 		shut = until;
-		over = until + (voiced ? 0.0 : GOES);
+		over = until + (voiced ? 0.0 : 2.0 * GOES * breathes);
 		return over - mouth.now();
 	}
 }

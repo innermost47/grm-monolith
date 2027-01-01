@@ -37,7 +37,7 @@ void crossStill(StillSlices &n, double slower)
 MouthSums yieldMouth(MouthSlices &m, const MouthStep &s)
 {
 	using namespace airway;
-	const Four dt = Four::of(s.dt), push = Four::of(s.dt / anatomy::WALL_MASS), resistance = Four::of(anatomy::WALL_RESISTANCE), stiffness = Four::of(WALL_STIFFNESS),
+	const Four dt = Four::of(s.dt), push = Four::of(s.dt / anatomy::WALL_MASS), resistance = Four::of(anatomy::WALL_RESISTANCE), stiffness = Four::of(WALL_STIFFNESS), yields = Four::of(s.yields),
 			   around = Four::of(s.around), length = Four::of(s.length), heaped = Four::of(s.heaped), slips = Four::of(SLIPS), spring = Four::of(s.spring),
 			   sliding = Four::of(s.sliding), soft = Four::of(s.soft), quick = Four::of(1.0 / FLESH), contact = Four::of(-1.0 / CONTACT), shut = Four::of(SHUT), one = Four::of(1.0);
 	Four given = Four::of(0.0), growths = given, areas = given;
@@ -46,7 +46,7 @@ MouthSums yieldMouth(MouthSlices &m, const MouthStep &s)
 		const Four area = Four::load(m.area + i), pressure = Four::load(m.pressure + i);
 		Four wall = Four::load(m.wall + i), moved = Four::load(m.moved + i), growth = Four::load(m.growth + i);
 		const Four swelling = (growth - heaped * area) * length * area / (area + slips);
-		wall = wall + push * (pressure - resistance * wall - stiffness * moved);
+		wall = wall + push * (yields * pressure - resistance * wall - stiffness * moved);
 		moved = moved + dt * wall;
 		const Four takes = around * root(area) * wall;
 		wall.store(m.wall + i);

@@ -68,6 +68,8 @@ namespace grmtest
 		int addressed = 0, files = 0;
 		for (const auto &entry : juce::RangedDirectoryIterator(juce::File(GRM_SOURCE_DIR), true, "*.cpp;*.h;*.hpp"))
 		{
+			if (entry.getFile().getFileName() == "EnglishSpelling.cpp") // words of songs that a singer can read: the application says none of them
+				continue;
 			addressed += spoken(entry.getFile(), true);
 			++files;
 		}

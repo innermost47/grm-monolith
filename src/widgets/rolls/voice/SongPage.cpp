@@ -35,6 +35,9 @@ SongPage::SongPage(UiContext &context, PhraseSheet &phraseSheet) : ui(context), 
 	pen.setTooltip("Writes the whole song, a line for each bar, or takes one that is pasted");
 	pen.onClick = [this] { isWriting() ? field.finish() : write(); };
 	addAndMakeVisible(pen);
+	spelling.setTooltip("How typed words become sounds: letter by letter, or as French or English is spoken. Sounds set by hand stay");
+	spelling.onChoose = [this](int one) { read(static_cast<instrument::Spelling>(one)); };
+	addAndMakeVisible(spelling);
 }
 
 void SongPage::setModule(int wanted)
@@ -43,17 +46,19 @@ void SongPage::setModule(int wanted)
 		return;
 	lines.clear();
 	told = nullptr;
+	spelling.setLit(ui::moduleColour(module), juce::Colour(ui::palette().obsidian));
 	keys = std::make_unique<SongKeys>(ui, module);
 	dice = std::make_unique<SongDicePanel>(ui::moduleColour(module));
 	dice->onVerse = [this] { settled ? more(false) : roll(false, SongDicer::EVERY); };
-	dice->onTongue = [this] { settled ? more(true) : roll(true, SongDicer::EVERY); };
+	dice->onTongue = [this] { settled ? more(true, [](SongDice &d) { d.bols = false; }) : roll(true, SongDicer::EVERY, [](SongDice &d) { d.bols = false; }); };
+	dice->onBols = [this] { settled ? more(false, [](SongDice &d) { d.bols = true; }) : roll(false, SongDicer::EVERY, [](SongDice &d) { d.bols = true; }); };
 	dice->onMore = [this] { more(false); };
-	dice->onScheme = [this](instrument::RhymeScheme scheme) { choose([scheme](SongDice &d) { d.scheme = scheme; }, sheet.drawn().dice.tongue != nullptr); };
-	dice->onRenew = [this](bool on) { choose([on](SongDice &d) { d.renews = on; }, on && sheet.drawn().dice.tongue == nullptr); };
+	dice->onScheme = [this](instrument::RhymeScheme scheme) { choose([scheme](SongDice &d) { d.scheme = scheme; }, sheet.drawn().dice.speaks()); };
+	dice->onRenew = [this](bool on) { choose([on](SongDice &d) { d.renews = on; }, on && !sheet.drawn().dice.speaks()); };
 	resized();
 }
 
-bool SongPage::fits() const { return getHeight() >= LIST_LEAST + BUTTON + SongDicePanel::HEIGHT + SongKeys::HEIGHT + 3 * GAP; }
+bool SongPage::fits() const { return getHeight() >= LIST_LEAST + 2 * BUTTON + SongDicePanel::HEIGHT + SongKeys::HEIGHT + 4 * GAP; }
 
 void SongPage::rebuild()
 {
@@ -77,6 +82,7 @@ void SongPage::rebuild()
 	for (const auto &one : text.written())
 		pieces[static_cast<std::size_t>(one.line)].push_back({one.word.text, one.word.joins, one.word.holds, one.note == SongText::WAITS, one.word.holds ? -1 : place++});
 	const bool locked = sheet.isLocked(NOTE_LANE);
+	spelling.choose(static_cast<int>(sheet.drawn().spelling), false);
 	for (std::size_t i = 0; i < count; ++i)
 	{
 		lines[i]->show(std::move(pieces[i]));
@@ -123,6 +129,7 @@ void SongPage::advance(bool playing)
 	if (elsewhere || std::exchange(told, now) != now)
 		rebuild();
 	pen.setEnabled(!locked);
+	spelling.setEnabled(!locked && !isWriting());
 	pen.setToggleState(isWriting(), juce::dontSendNotification);
 	pen.setButtonText(isWriting() ? "Done" : "Write");
 	const auto *note = playing ? sheet.drawn().noteAt(sheet.playhead()) : nullptr;
@@ -147,6 +154,12 @@ void SongPage::choose(int place)
 	const auto &all = text.all();
 	if (place < static_cast<int>(all.size()) && all[static_cast<std::size_t>(place)].note != SongText::WAITS && onNote)
 		onNote(static_cast<std::size_t>(all[static_cast<std::size_t>(place)].note));
+}
+
+void SongPage::read(instrument::Spelling as)
+{
+	if (!sheet.isLocked(NOTE_LANE) && !isWriting() && as != sheet.drawn().spelling)
+		sheet.edit(Touched::Notes, [&](Phrase &phrase) { SongText::spell(phrase, bar(), as); });
 }
 
 std::shared_ptr<const instrument::Tongue> SongPage::nearestTongue() const
@@ -174,7 +187,7 @@ void SongPage::roll(bool newTongue, int line, const std::function<void(SongDice 
 	{
 		if (before)
 			before(phrase.dice);
-		if (!newTongue && phrase.dice.tongue == nullptr)
+		if (!newTongue && !phrase.dice.speaks())
 			phrase.dice.tongue = nearestTongue(); // the verses of a song speak the same one
 		if (newTongue)
 			SongDicer::tongue(phrase, tongue);
@@ -184,7 +197,7 @@ void SongPage::roll(bool newTongue, int line, const std::function<void(SongDice 
 
 SongDicer::Time SongPage::time() const { return {sheet.grid(), juce::jmax(1.0, static_cast<double>(sheet.data().bpm.load())) / 60.0}; }
 
-void SongPage::more(bool newTongue)
+void SongPage::more(bool newTongue, const std::function<void(SongDice &)> &before)
 {
 	if (sheet.isLocked(NOTE_LANE) || isWriting() || !SongDicer::hasRoom(sheet.drawn(), time()))
 		return;
@@ -193,7 +206,9 @@ void SongPage::more(bool newTongue)
 	int first = 0;
 	sheet.edit(Touched::Notes, [&](Phrase &phrase)
 	{
-		if (!newTongue && phrase.dice.tongue == nullptr)
+		if (before)
+			before(phrase.dice);
+		if (!newTongue && !phrase.dice.speaks())
 			phrase.dice.tongue = nearestTongue();
 		if (newTongue)
 			SongDicer::tongue(phrase, tongue);
@@ -278,6 +293,8 @@ void SongPage::resized()
 	area.removeFromBottom(GAP);
 	pen.setBounds(foot.removeFromLeft(PEN));
 	hint = foot.withTrimmedLeft(GAP + 2);
+	spelling.setBounds(area.removeFromBottom(BUTTON));
+	area.removeFromBottom(GAP);
 	window.setBounds(area);
 	field.setBounds(area);
 	place();

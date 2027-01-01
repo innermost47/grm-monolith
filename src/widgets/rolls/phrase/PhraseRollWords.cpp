@@ -151,7 +151,7 @@ void PhraseRoll::wrote(const juce::String &text, WordField::Then then)
 	auto next = at + 1;
 	if (text.trim() != typed(notes[at].word))
 	{
-		auto words = WordReader::line(text);
+		auto words = WordReader::line(text, sheet.drawn().spelling);
 		if (words.empty())
 			words.push_back({});
 		sheet.edit(Touched::Notes, [&](Phrase &p) { next = SungSheet::write(p, sheet.grid().barQuarters(), at, words); });

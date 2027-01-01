@@ -23,6 +23,8 @@ namespace instrument
 		// How the note is sung, but for what the words ask. `hold.gap`: against that of someone at ease; `hold.leak` comes over their own.
 		// `length`: of their mouth, over what they were born with.
 		void sing(const ThroatHold &hold, double length);
+		void speaks(const SpeechManner &how); // and how clearly
+		void madeOf(const VoiceFlesh &what) { flesh = what; } // before sing()
 		double threshold() const { return throat.threshold(); }
 		bool closed() const { return throat.closed(); }
 		// One sample of the host, pushed by so many Pa: Pa, a metre away.
@@ -35,7 +37,14 @@ namespace instrument
 	private:
 		void command();
 		int who = 0, steps = 4;
-		double rate = 192000.0, clock = 0.0, length = 1.0, pushed = 0.0, passed = 0.0, nerve = 1.0, nerveStep = 0.0;
+		double rate = 192000.0, clock = 0.0, length = 1.0, grown = 0.0, pushed = 0.0, passed = 0.0, nerve = 1.0, nerveStep = 0.0;
+		double loaded = 0.0;
+		int quiet = 0, kicks = 0; // ms, since something was said, and that the belly still loads
+		double leaning = 0.0, leans = 1.0, leansStep = 0.0; // of the belly on a consonant
+		SpeechManner manner;
+		VoiceFlesh flesh;
+		double chest();
+		double ribs = 0.0, heaves = 0.0, tissue[2] = {}, ringing = 0.2;
 		ThroatHold held;
 		Nerves nerves;
 		Diction diction;

@@ -75,6 +75,15 @@ namespace instrument::vocal
 	constexpr const char *WORD_KEYS_ID = "voice_word_keys", *TIED_KEYS_ID = "voice_tied_keys", *REST_LINE_ID = "voice_rest_line"; // or they sing its song, a key, a syllable
 	constexpr const char *BELLY_ID = "voice_belly", *WHEEL_ID = "voice_wheel", *FEELING_ID = "voice_feeling", *PHRASING_ID = "voice_phrasing";
 	constexpr const char *SLIDE_ID = "voice_slide", *SCOOP_ID = "voice_scoop", *VIBRATO_ID = "voice_vibrato"; // the line of whoever sings words
+	// How words are said: see SpeechManner.
+	constexpr const char *ARTICULATION_ID = "voice_articulation", *PUSH_ID = "voice_push", *RELEASED_ID = "voice_released", *SIDES_ID = "voice_sides", *ENDINGS_ID = "voice_endings",
+		*TEETH_ID = "voice_teeth", *TREMBLE_ID = "voice_tremble", *WEIGHT_ID = "voice_weight",
+		*ROOM_ID = "voice_room", *BLEND_ID = "voice_blend", *QUICK_ID = "voice_quick", *TIP_ID = "voice_tip", *GROOVE_ID = "voice_groove", *MURMUR_ID = "voice_murmur",
+		*STRIKE_ID = "voice_strike", *READY_ID = "voice_ready", *SEAL_ID = "voice_seal";
+	// What that voice is made of: see VoiceFlesh.
+	constexpr const char *LARYNX_ID = "voice_larynx_width", *THROAT_WIDTH_ID = "voice_throat_width", *SOFTNESS_ID = "voice_softness", *CHEST_ID = "voice_chest", *PAIRS_ID = "voice_pairs",
+		*SPREAD_ID = "voice_spread", *DENSITY_ID = "voice_density", *DAMPING_ID = "voice_damping", *HARDNESS_ID = "voice_hard_edges";
+	constexpr double HEAVIEST = 0.7; // octaves, of the depth of their soft layers, from the folds of a singer to the heaviest, or the lightest (estimate)
 	constexpr double WIDEST_SCOOP = 200.0, WIDEST_VIBRATO = 100.0; // cents
 	constexpr double BELLY_PUSH = 1.0, BELLY_SECONDS = 0.18; // times that pressure, time constant
 	enum Wheel { WheelVibrato, WheelBreath, WheelFeeling };

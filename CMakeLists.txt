@@ -172,6 +172,7 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungSheet.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/SungTimes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/sung/VoiceBrush.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/BolMaker.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/SongDicer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/SongRenewer.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/rolls/tongue/SoundShares.cpp
@@ -414,6 +415,10 @@ set(GRM_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/MouthStrokes.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/SyllableSigns.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/WordReader.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/spelling/EnglishSpelling.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/spelling/FrenchSpelling.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/spelling/LetterRules.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/spelling/SyllableCutter.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/VowelMap.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/speech/Utterance.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/core/player/voice/Teeth.cpp
@@ -773,6 +778,8 @@ target_sources(GrmMonolith PRIVATE
     src/widgets/pages/DronesPage.cpp
     src/widgets/pages/KeysPage.cpp
     src/widgets/pages/MouthPage.cpp
+    src/widgets/pages/ThroatPage.cpp
+    src/widgets/pages/WordsPage.cpp
     src/widgets/speech/ConsonantTable.cpp
     src/widgets/speech/MouthFingers.cpp
     src/widgets/speech/MouthView.cpp

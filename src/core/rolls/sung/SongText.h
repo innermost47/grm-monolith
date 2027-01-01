@@ -36,6 +36,8 @@ namespace instrument
 		// Other notes came under the song: each line goes on those of its bar.
 		static void carry(const Phrase &from, Phrase &to, double bar);
 		// The whole page as it was typed. The lines and the words that were there already keep the sounds that were chosen for them.
+		// Reads the whole song again by another spelling. What was touched by hand, or drawn by the dice, keeps its sounds.
+		static void spell(Phrase &phrase, double bar, Spelling spelling);
 		static void setPage(Phrase &phrase, double bar, const juce::StringArray &typed);
 
 	private:

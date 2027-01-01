@@ -29,7 +29,9 @@
 #include "core/tuning/Tuning.h"
 #include "core/midi/TouchConstants.hpp"
 #include "core/player/speech/Feeling.h"
+#include "models/speech/SpeechManner.hpp"
 #include "models/winds/PitchLine.hpp"
+#include "models/winds/VoiceFlesh.hpp"
 #include "core/midi/WheelConstants.hpp"
 #include <algorithm>
 #include <iterator>
@@ -332,6 +334,52 @@ namespace instrument
 				p.push_back(ParamDef::Float(prefix + vocal::SLIDE_ID, "Slide", 0.0f, 100.0f, toFloat(100.0 * usual.slide), "%"));
 				p.push_back(ParamDef::Float(prefix + vocal::SCOOP_ID, "Scoop", 0.0f, toFloat(vocal::WIDEST_SCOOP), toFloat(usual.scoop), "cents"));
 				p.push_back(ParamDef::Float(prefix + vocal::VIBRATO_ID, "Vibrato", 0.0f, toFloat(vocal::WIDEST_VIBRATO), toFloat(usual.vibrato), "cents"));
+			}
+		}
+
+		// How whoever sings words says them.
+		void addSpeechManner(std::vector<ParamDef> &p)
+		{
+			const SpeechManner usual;
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Float(prefix + vocal::ARTICULATION_ID, "Articulation", 0.0f, 100.0f, toFloat(100.0 * usual.articulation), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::PUSH_ID, "Consonant Push", 0.0f, 100.0f, toFloat(100.0 * usual.push), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::RELEASED_ID, "p t k Breath", 0.0f, 300.0f, toFloat(100.0 * usual.release), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::SIDES_ID, "Side Air", 0.0f, 100.0f, toFloat(100.0 * usual.sides), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::ENDINGS_ID, "Endings", 0.0f, 100.0f, toFloat(100.0 * usual.endings), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::TEETH_ID, "Teeth", 0.0f, 100.0f, toFloat(100.0 * usual.teeth), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::TREMBLE_ID, "Tremble", 0.0f, 300.0f, toFloat(100.0 * usual.tremble), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::WEIGHT_ID, "Fold Weight", 0.0f, 100.0f, toFloat(100.0 * usual.weight), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::ROOM_ID, "Vowel Room", 0.0f, 100.0f, toFloat(100.0 * usual.room), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::BLEND_ID, "Blend", 0.0f, 100.0f, toFloat(100.0 * usual.blend), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::QUICK_ID, "Tongue Speed", 0.0f, 100.0f, toFloat(100.0 * usual.quick), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::TIP_ID, "Tongue Tip", 0.0f, 100.0f, toFloat(100.0 * usual.tip), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::GROOVE_ID, "Groove", 0.0f, 100.0f, toFloat(100.0 * usual.groove), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::MURMUR_ID, "b d g Voice", 0.0f, 200.0f, toFloat(100.0 * usual.murmur), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::STRIKE_ID, "Belly Attack", 0.0f, 100.0f, toFloat(100.0 * usual.attack), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::READY_ID, "Ready Mouth", 0.0f, 100.0f, toFloat(100.0 * usual.ready), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::SEAL_ID, "Nose Shut", 0.0f, 100.0f, toFloat(100.0 * usual.seal), "%"));
+			}
+		}
+
+		// What the voice that sings words is made of.
+		void addVoiceFlesh(std::vector<ParamDef> &p)
+		{
+			const VoiceFlesh person;
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Menu(prefix + vocal::PAIRS_ID, "Pairs of Folds", {"One pair", "Two pairs", "Three pairs", "Four pairs"}, 0));
+				p.push_back(ParamDef::Float(prefix + vocal::LARYNX_ID, "Larynx Width", 50.0f, 200.0f, toFloat(100.0 * person.larynx), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::THROAT_WIDTH_ID, "Throat Width", 50.0f, 200.0f, toFloat(100.0 * person.throat), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::SOFTNESS_ID, "Soft Flesh", 0.0f, 400.0f, toFloat(100.0 * person.softness), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::CHEST_ID, "Chest", 0.0f, 100.0f, toFloat(100.0 * person.chest), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::SPREAD_ID, "Pair Spread", 0.0f, 1200.0f, toFloat(1200.0 * person.spread), "cents"));
+				p.push_back(ParamDef::Float(prefix + vocal::DENSITY_ID, "Fold Density", 30.0f, 300.0f, toFloat(100.0 * person.density), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::DAMPING_ID, "Fold Damping", 10.0f, 250.0f, toFloat(100.0 * person.damping), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::HARDNESS_ID, "Fold Hardness", 10.0f, 1000.0f, toFloat(100.0 * person.hardness), "%"));
 			}
 		}
 
@@ -859,6 +907,8 @@ namespace instrument
 			addWordKeys(p);
 			addVoiceFeeling(p);
 			addVoiceLine(p);
+			addSpeechManner(p);
+			addVoiceFlesh(p);
 			return p;
 		}();
 

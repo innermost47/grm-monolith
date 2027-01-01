@@ -19,6 +19,7 @@ namespace instrument
 		{
 			bool beat = false, strong = false; // strong: the beat the ear leans on
 			bool lasts = false;				   // the voice stays there
+			bool quick = false;				   // one of a run
 		};
 		struct Line
 		{

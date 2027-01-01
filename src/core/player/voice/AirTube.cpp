@@ -40,6 +40,9 @@ namespace instrument
 				widening = jet(a) - jet(b);
 			}
 		};
+		constexpr double SIDE_AREAS[] = {1.5e-5, 2.5e-5}, SIDE_LENGTHS[] = {1.0, 1.25}; // m^2, of the way straight ahead: of those beside a tongue (estimates)
+		constexpr double CLEAR = 1.6; // of how far a tongue spreads: there it leaves the mouth open again
+		constexpr double PARTED = 1e-3; // of the way: less is shut
 		double lagOf(double dt) { return dt * 2.0 * PI * BETWEEN; }
 	}
 
@@ -55,6 +58,9 @@ namespace instrument
 		out = hushed = heaped = answer = 0.0;
 		sliding = 0;
 		loose.start();
+		edges = {};
+		parts = {};
+		parted = 0.0;
 		hiss.reset();
 		sniff.reset();
 
@@ -214,6 +220,35 @@ namespace instrument
 		loose.hold(asked);
 	}
 
+	void AirTube::sides(const SideWays &asked)
+	{
+		if (parted < PARTED)
+		{
+			parting = std::clamp(static_cast<int>(asked.place - CLEAR * asked.behind), FIRST_NARROWING, LIPS - 3);
+			meeting = std::clamp(static_cast<int>(std::ceil(asked.place + CLEAR * asked.ahead)), parting + 2, LIPS - 1);
+		}
+		parts.aim(asked.open, dt / ORDERS);
+	}
+
+	void AirTube::slip(double push, double hurried)
+	{
+		const int from = parting, to = meeting;
+		const double least = AIR * length * hurried * std::max(mouth.narrow[from], mouth.narrow[to]) / dt;
+		for (std::size_t k = 0; k < edges.size(); ++k)
+		{
+			auto &way = edges[k];
+			const double area = std::max(SHUT, parted * SIDE_AREAS[k]), half = 0.5 * SIDE_LENGTHS[k] * (to - from) * length;
+			const double mass = std::max(AIR * half / (area * dt), least), still = 8.0 * PI * AIR_VISCOSITY * half / (area * area) + LOW_FRICTION * half * std::sqrt(area) / (area * area);
+			// Each flow answers within the sample for what it takes from one side and leaves on the other, or a small mouth would swing wider and wider.
+			const double stiff = dt * SPRING / (area * 2.0 * half);
+			way.in = (way.in * mass + mouth.pressure[from] - way.held) / (mass + push * mouth.narrow[from] + stiff + still + (way.in < 0.0 ? -jet(area) * way.in : 0.0));
+			way.out = (way.out * mass + way.held - mouth.pressure[to]) / (mass + push * mouth.narrow[to] + stiff + still + (way.out > 0.0 ? jet(area) * way.out : 0.0));
+			way.held += stiff * (way.in - way.out);
+			mouth.pressure[from] -= push * mouth.narrow[from] * way.in;
+			mouth.pressure[to] += push * mouth.narrow[to] * way.out;
+		}
+	}
+
 	// What the breath beats is narrower than the mouth around it, by itself.
 	void AirTube::beat()
 	{
@@ -242,18 +277,20 @@ namespace instrument
 		if (sliding > 0)
 		{
 			--sliding;
-			for (Muscle *muscle : {&lengthens, &opens, &obstructs, &pushes})
+			for (Muscle *muscle : {&lengthens, &opens, &obstructs, &pushes, &parts})
 				muscle->now += muscle->toward;
 		}
 		const double soft = dt / FLESH;
 		length += soft * (lengthens.now - length);
 		door += soft * (opens.now - door);
+		parted += soft * (parts.now - parted);
+		yields += soft * (softer - yields);
 		const double before = hissing();
 
 		const auto &kernels = AirKernels::get();
 		const double crossed = mouth.flow[LIPS], breathed = still.flow[NOSTRILS], push = dt * SPRING / length;
 		const MouthStep step{0.5 * AIR * length / dt, 8.0 * PI * AIR_VISCOSITY * length, LOW_FRICTION * length, HIGH_FRICTION * length, 0.5 * AIR, lagOf(dt),
-							 push, 2.0 * std::sqrt(PI) * length, length, heaped, dt, soft, onTheWay};
+							 push, 2.0 * std::sqrt(PI) * length, length, heaped, dt, soft, onTheWay, yields};
 		const double crosses = SOUND_SPEED * dt / length, hurried = std::max(1.0, crosses * crosses); // slices that sound crosses in one sample
 		double flows[LIPS + 1];
 		const bool tiny = length < SHORTEST; // no one was born with such a mouth
@@ -289,6 +326,10 @@ namespace instrument
 		if (pockets >= 0)
 			mouth.pressure[pockets] -= push * mouth.narrow[pockets] * still.flow[StillSlices::POCKETS];
 		kernels.fillStill(still, dt);
+		if (parted > PARTED)
+			slip(push, hurried);
+		else
+			edges = {};
 		if (loose.moves())
 			beat();
 		heaped = sums.growth / sums.area; // flesh is water: what it takes here, it leaves elsewhere

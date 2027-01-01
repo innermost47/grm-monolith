@@ -57,7 +57,7 @@ namespace instrument
 		{
 			static const std::map<std::string, std::string> m = {{"pos", "position"}, {flutes::LIPS_ID, "lips"}, {LIPS_VOWEL_ID, "vowel"}, {LIPS_MOUTH_ID, "mouth"}, {LIPS_AMOUNT_ID, "force"},
 				{"lip_call", "pressed"}, {"lip_interval", "pitch"}, {"lip_toot", "overblow"}, {"lip_nose", "breath"}, {LIPS_SHUT_ID, "burst"},
-				{vocal::HARMONIC_ID, "harmonic"}, {vocal::RING_ID, "larynx"}, {vocal::FOLDS_ID, "size"}, {vocal::FADE_ID, "breath"}, {vocal::BELLY_ID, "force"}, {vocal::FEELING_ID, "pressed"}, {vocal::PHRASING_ID, "breath"}, {vocal::SLIDE_ID, "pitch"}, {vocal::SCOOP_ID, "pitch"}, {vocal::VIBRATO_ID, "pitch"}, {mouth::ORGANS[0].id, mouth::ORGANS[0].meaning}, {mouth::ORGANS[1].id, mouth::ORGANS[1].meaning},
+				{vocal::HARMONIC_ID, "harmonic"}, {vocal::RING_ID, "larynx"}, {vocal::FOLDS_ID, "size"}, {vocal::FADE_ID, "breath"}, {vocal::BELLY_ID, "force"}, {vocal::FEELING_ID, "pressed"}, {vocal::PHRASING_ID, "breath"}, {vocal::SLIDE_ID, "pitch"}, {vocal::SCOOP_ID, "pitch"}, {vocal::VIBRATO_ID, "pitch"}, {vocal::ARTICULATION_ID, "mouth"}, {vocal::PUSH_ID, "force"}, {vocal::RELEASED_ID, "burst"}, {vocal::SIDES_ID, "mouth"}, {vocal::ENDINGS_ID, "breath"}, {vocal::TEETH_ID, "mouth"}, {vocal::TREMBLE_ID, "pitch"}, {vocal::WEIGHT_ID, "size"}, {vocal::ROOM_ID, "mouth"}, {vocal::BLEND_ID, "mouth"}, {vocal::QUICK_ID, "mouth"}, {vocal::TIP_ID, "mouth"}, {vocal::GROOVE_ID, "mouth"}, {vocal::MURMUR_ID, "breath"}, {vocal::STRIKE_ID, "force"}, {vocal::READY_ID, "mouth"}, {vocal::SEAL_ID, "mouth"}, {vocal::LARYNX_ID, "size"}, {vocal::THROAT_WIDTH_ID, "size"}, {vocal::SOFTNESS_ID, "mouth"}, {vocal::CHEST_ID, "size"}, {vocal::SPREAD_ID, "pitch"}, {vocal::DENSITY_ID, "size"}, {vocal::DAMPING_ID, "breath"}, {vocal::HARDNESS_ID, "force"}, {mouth::ORGANS[0].id, mouth::ORGANS[0].meaning}, {mouth::ORGANS[1].id, mouth::ORGANS[1].meaning},
 				{mouth::ORGANS[2].id, mouth::ORGANS[2].meaning}, {mouth::ORGANS[3].id, mouth::ORGANS[3].meaning},
 				{mouth::ORGANS[4].id, mouth::ORGANS[4].meaning}, {mouth::ORGANS[5].id, mouth::ORGANS[5].meaning}};
 			return m;
@@ -162,7 +162,10 @@ namespace instrument
 			v.heard = e == ExciterVoice && (suffix == vocal::FADE_ID || context.voiceStyle != vocal::Legacy) && (suffix != vocal::RING_ID || vocal);
 			return v;
 		}
-		if (suffix == vocal::FEELING_ID || suffix == vocal::PHRASING_ID || suffix == vocal::SLIDE_ID || suffix == vocal::SCOOP_ID || suffix == vocal::VIBRATO_ID)
+		if (suffix == vocal::FEELING_ID || suffix == vocal::PHRASING_ID || suffix == vocal::SLIDE_ID || suffix == vocal::SCOOP_ID || suffix == vocal::VIBRATO_ID
+			|| suffix == vocal::ARTICULATION_ID || suffix == vocal::PUSH_ID || suffix == vocal::RELEASED_ID || suffix == vocal::SIDES_ID || suffix == vocal::ENDINGS_ID || suffix == vocal::TEETH_ID || suffix == vocal::TREMBLE_ID || suffix == vocal::WEIGHT_ID
+			|| suffix == vocal::ROOM_ID || suffix == vocal::BLEND_ID || suffix == vocal::QUICK_ID || suffix == vocal::TIP_ID || suffix == vocal::GROOVE_ID || suffix == vocal::MURMUR_ID || suffix == vocal::STRIKE_ID || suffix == vocal::READY_ID || suffix == vocal::SEAL_ID
+			|| suffix == vocal::PAIRS_ID || suffix == vocal::LARYNX_ID || suffix == vocal::THROAT_WIDTH_ID || suffix == vocal::SOFTNESS_ID || suffix == vocal::CHEST_ID || suffix == vocal::SPREAD_ID || suffix == vocal::DENSITY_ID || suffix == vocal::DAMPING_ID || suffix == vocal::HARDNESS_ID)
 		{
 			v.heard = e == ExciterVoice && context.voiceStyle == vocal::Words;
 			v.why = v.heard || e != ExciterVoice ? "" : ONLY_WORDS;

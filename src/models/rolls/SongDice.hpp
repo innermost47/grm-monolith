@@ -16,10 +16,13 @@ namespace instrument
 		RhymeScheme scheme = RhymeScheme::AABB;
 		bool renews = false; // other words at each turn of the song
 		std::set<int> kept;	 // lines
+		bool bols = false;	 // no tongue: what tabla players say, a stroke a note
+
+		bool speaks() const { return bols || tongue != nullptr; }
 
 		bool operator==(const SongDice &o) const
 		{
-			return (tongue == o.tongue || (tongue != nullptr && o.tongue != nullptr && *tongue == *o.tongue)) && scheme == o.scheme && renews == o.renews && kept == o.kept;
+			return (tongue == o.tongue || (tongue != nullptr && o.tongue != nullptr && *tongue == *o.tongue)) && scheme == o.scheme && renews == o.renews && kept == o.kept && bols == o.bols;
 		}
 	};
 }

@@ -10,6 +10,7 @@ namespace instrument
 	struct AnsweringBodies
 	{
 		double moves[NUM_MODULES]{};	 // m, where a thread is tied
+		double gone[NUM_MODULES]{};		 // 0 to 1: a thread lets go with the body that fades, and holds the next one little by little
 		double stiffness[NUM_MODULES]{}; // N/m, of the fundamental
 		double push[NUM_MODULES]{};		 // N
 		double response[NUM_MODULES]{}; // previous uncompressed answer, relative to full scale

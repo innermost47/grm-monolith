@@ -872,6 +872,8 @@ namespace instrument
 		{
 			others->moves[i] = active && !asleep(i) ? bodies[i].couplingDisplacement() : 0.0;
 			others->stiffness[i] = active && !asleep(i) ? bodies[i].fundamentalStiffness() : 0.0;
+			if (active && !asleep(i))
+				others->gone[i] = std::max(1.0 - moduleGain[i], others->gone[i] - dt / BODY_TURN_SECONDS);
 		}
 	}
 

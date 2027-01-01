@@ -29,6 +29,21 @@ namespace instrument
 		constexpr double THERE = 0.85;											// of the way: near enough for the breath to take it
 		constexpr double LEAST = 1e-3;	   // a stroke that has not begun
 
+		// From the opening of a p, a t, a k to the voice, in French: 14 to 32, 18 to 35, 32 to 49 ms. What the slow cartilages and the folds
+		// take by themselves comes first (estimate).
+		constexpr double VOICE_AFTER[SHUTTERS] = {23.0, 26.5, 40.5, 40.5}, BY_ITSELF = 22.0, PUFF = 50.0; // ms
+		// Narrower than some 0.3 cm^2, a mouth holds the air back and hisses: that is a consonant (Stevens, "Acoustic Phonetics", 1998, from what Claude
+		// knows of it). A vowel keeps more; at the most: an estimate.
+		constexpr double WIDEST_ROOM = 0.5, ROOM_SLOW = 8.0; // cm^2, ms
+		constexpr double PLAIN_PUSH = 850.0; // Pa: whoever pushes harder opens the mouth as much more (estimate)
+		constexpr double TIP_WAY = 1.5, GROOVES = 1.2; // slices, octaves of a width: each way (estimates)
+		constexpr double SIGH = 2.5e-4, SIGHS = 60.0; // m, ms: the breath after a voiced sound that lets go with one (estimates)
+		constexpr double OVERLAP = 0.6, SLIDES = 0.2; // of the consonant before, that the next one of a cluster sets out in (estimate); cm^2
+		constexpr double SEALS = 8.0, NEEDS = 1.6;	  // ms; a jet louder than that needs its pressure
+		constexpr int SEALED_AHEAD = 20;			  // ms: the soft palate is shut before the mouth is
+		constexpr double IN_A_HURRY = 80.0, BREATHLESS = 0.4; // ms: a shorter stop parts the folds less; of the gap, with no breath asked for (estimates)
+		constexpr double EDGES = 6.0; // ms, for the edges of a tongue to drop (estimate)
+
 		int msOf(double seconds) { return static_cast<int>(std::lround(1000.0 * std::min(seconds, 1e6))); }
 		double widthOf(double area) { return 2.0 * std::sqrt(area / PI); } // cm, of a round hole of that many cm^2
 		constexpr double LONG = 300.0; // ms, as long as that a vowel is no longer in a hurry
@@ -50,7 +65,7 @@ namespace instrument
 		fresh = stale = true;
 		std::fill(busy, busy + SHUTTERS, false);
 		order = {};
-		flow = {};
+		flow = edges = room = oral = {};
 	}
 
 	void Diction::say(const SoundOnTime &sound)
@@ -84,6 +99,12 @@ namespace instrument
 			stale = true;
 		knobs = organs;
 		opened = opens;
+	}
+
+	void Diction::speaks(const SpeechManner &how)
+	{
+		stale = stale || how.articulation != manner.articulation || how.blend != manner.blend || how.quick != manner.quick || how.tip != manner.tip || how.groove != manner.groove;
+		manner = how;
 	}
 
 	const SpokenSound *Diction::beating(int with) const
@@ -125,7 +146,7 @@ namespace instrument
 			for (int q = 0; q < SpokenSound::ORGANS; ++q)
 				if (s.taught[q].strength > 0.0)
 					for (int k = 0; k < 3; ++k)
-						network->claim(thirds[k], thirds[k + 1], q, s.taught[q].place, s.taught[q].strength * GROWS[k]);
+						network->claim(thirds[k], thirds[k + 1], q, s.taught[q].place, s.taught[q].strength * GROWS[k] * ((q == 1 || q == 2) && !s.teeth ? 1.0 - manner.blend : 1.0));
 			if (s.teeth) // no other sound asks so much of a jaw (Mooshammer 2007)
 				network->claim(a - 10, b + 5, 0, s.held[0].place, s.held[0].strength);
 			else
@@ -150,7 +171,7 @@ namespace instrument
 			{
 				goal[q] = there[q];
 				firm[q] = s.firm[q];
-				past[q] = hurry * hurry * s.past[q]; // in a hurry they aim past the place and do not reach it; on a held note they are there
+				past[q] = 2.0 * manner.articulation * hurry * hurry * s.past[q]; // in a hurry they aim past the place and do not reach it; on a held note they are there
 			}
 			goal[4] = std::clamp(there[4] + knobs.larynx - MouthGesture{}.larynx, 0.0, 1.0);
 		}
@@ -167,12 +188,30 @@ namespace instrument
 		network->relate(from, to, 2, 0, LEANS, goal[2] + LEANS * goal[0], 0.9);
 	}
 
-	void Diction::claimStroke(const Line &line, int with)
+	const SpokenSound *Diction::consonantAt(int ms) const
 	{
+		const auto *line = lineAt(ms);
+		return line && line->sound.sound >= 0 && !SpokenSounds::at(line->sound.sound).vowel ? &SpokenSounds::at(line->sound.sound) : nullptr;
+	}
+
+	// In gl, kl, pl, the tip is at its place for the l while something else still shuts the mouth: what opens then opens on an l.
+	int Diction::startOf(int i) const
+	{
+		const auto &line = lines[i];
+		if (i == 0 || line.sound.sound < 0 || lines[i - 1].sound.sound < 0 || lines[i - 1].to < line.from)
+			return line.from;
+		const auto &s = SpokenSounds::at(line.sound.sound), &before = SpokenSounds::at(lines[i - 1].sound.sound);
+		const bool slides = s.sided || (!s.vowel && s.voiced && s.area >= SLIDES);
+		return slides && !before.vowel && before.with != s.with ? line.from - static_cast<int>(OVERLAP * (line.from - lines[i - 1].from)) : line.from;
+	}
+
+	void Diction::claimStroke(int which, int with)
+	{
+		const auto &line = lines[which];
 		if (line.sound.sound < 0 || SpokenSounds::at(line.sound.sound).vowel)
 			return;
 		const auto &s = SpokenSounds::at(line.sound.sound);
-		const int a = line.from - plannedFrom, b = line.to - plannedFrom, lasts = line.to - line.from;
+		const int a = startOf(which) - plannedFrom, b = line.to - plannedFrom, lasts = line.to - line.from;
 		const bool closes = s.area == 0.0;
 		if (s.with == with)
 		{
@@ -197,10 +236,15 @@ namespace instrument
 			count -= gone;
 		}
 
+		// A muscle that works harder turns its organ sooner; the tip and the lips, light, gain less by it.
+		const double pace = std::exp2(1.0 - 2.0 * manner.articulation), light = std::sqrt(pace) * std::exp2(1.0 - 2.0 * manner.quick);
+		double organs[5], weights[SHUTTERS];
+		std::transform(ORGANS, ORGANS + 5, organs, [&](double ms) { return pace * ms; });
+		std::transform(WEIGHTS, WEIGHTS + SHUTTERS, weights, [&](double ms) { return light * ms; });
 		OrganNetwork::Past pasts[5];
 		for (int q = 0; q < 5; ++q)
 			pasts[q] = body[q].past;
-		network->begin(LENGTH, 5, ORGANS, fresh ? nullptr : pasts);
+		network->begin(LENGTH, 5, organs, fresh ? nullptr : pasts);
 		for (int q = 0; q < 5; ++q)
 			network->claim(0, LENGTH, q, RESTS[q], REST);
 		for (int i = 0; i < count; ++i)
@@ -240,7 +284,7 @@ namespace instrument
 				if (line.sound.sound < 0 || SpokenSounds::at(line.sound.sound).vowel)
 					return false;
 				const auto &s = SpokenSounds::at(line.sound.sound);
-				return (s.with == with || (with == ShutRoot && s.second[2] > 0.0)) && line.from - AROUND < clock + LENGTH && line.to + AROUND > clock;
+				return (s.with == with || (with == ShutRoot && s.second[2] > 0.0)) && startOf(static_cast<int>(&line - lines)) - AROUND < clock + LENGTH && line.to + AROUND > clock;
 			};
 			const bool wanted = std::any_of(lines, lines + count, asks), was = busy[with];
 			busy[with] = wanted || (was && shut[with].past.last > 0.0);
@@ -253,10 +297,10 @@ namespace instrument
 			}
 			if (!was)
 				shut[with].past = {AWAY, AWAY};
-			alone(shut[with], WEIGHTS[with], fresh, AWAY, AWAY_HOLD, [&]
+			alone(shut[with], weights[with], fresh, AWAY, AWAY_HOLD, [&]
 			{
 				for (int i = 0; i < count; ++i)
-					claimStroke(lines[i], with);
+					claimStroke(i, with);
 			});
 			for (int p = 0; p < 4; ++p)
 				alone(shape[with][p], SHAPING[0], fresh || !was, SHAPES[with][p], SHAPE_HOLD, [&]
@@ -265,8 +309,10 @@ namespace instrument
 						if (asks(lines[i]))
 						{
 							const auto &s = SpokenSounds::at(lines[i].sound.sound);
-							const double left = who == 0 ? 1.0 : 0.8, main[] = {s.place, s.behind, s.ahead, widthOf(s.area * left)}, root[] = {s.second[0], s.second[1], s.second[1], widthOf(s.second[2])};
-							network->claim(lines[i].from - AROUND - plannedFrom, lines[i].to + AROUND - plannedFrom, 0, (s.with == with ? main : root)[p], 1.0);
+							const bool hisses = with == ShutTip && s.area > 0.0 && s.obstacle > 1.6;
+							const double left = (who == 0 ? 1.0 : 0.8) * (hisses ? std::exp2(GROOVES * (1.0 - 2.0 * manner.groove)) : 1.0);
+							const double main[] = {s.place - (hisses ? TIP_WAY * (2.0 * manner.tip - 1.0) : 0.0), s.behind, s.ahead, widthOf(s.area * left)}, root[] = {s.second[0], s.second[1], s.second[1], widthOf(s.second[2])};
+							network->claim(startOf(i) - AROUND - plannedFrom, lines[i].to + AROUND - plannedFrom, 0, (s.with == with ? main : root)[p], 1.0);
 						}
 				});
 		}
@@ -285,13 +331,18 @@ namespace instrument
 			if (s.vowel)
 				continue;
 			const bool closes = s.area == 0.0;
-			const int from = lines[i].from + (s.voiced ? 0 : closes ? 4 : -10), to = lines[i].to + (s.voiced ? 0 : lines[i].sound.puffed ? 50 : closes ? -12 : -18);
+			const double late = manner.release * VOICE_AFTER[s.with] - BY_ITSELF - 12.0;
+			const int from = lines[i].from + (s.voiced ? 0 : closes ? 4 : -10), to = lines[i].to + (s.voiced ? (lines[i].sound.puffed ? static_cast<int>(SIGHS) : 0) : static_cast<int>(closes ? (lines[i].sound.puffed ? std::max(PUFF, late) : late) : lines[i].sound.puffed ? PUFF : -18.0));
 			if (ms < from || ms >= to)
 				continue;
 			double wanted = s.gap < 0.0 ? glottis.modal : s.gap > 0.0 && s.voiced ? std::max(s.gap, glottis.modal) : s.gap;
+			if (s.voiced && lines[i].sound.puffed && ms >= lines[i].to)
+				wanted = std::max(SIGH, glottis.modal);
 			if (s.breathes && i > 0 && lines[i - 1].sound.sound >= 0)
 				if (const auto &before = SpokenSounds::at(lines[i - 1].sound.sound); !before.vowel && !before.voiced && (lines[i - 1].sound.puffed || s.gap >= 0.0))
 					wanted = 1.0e-3;
+			if (!s.voiced && closes && !lines[i].sound.puffed)
+				wanted *= std::min(1.0, (lines[i].to - lines[i].from) / IN_A_HURRY) * (BREATHLESS + (1.0 - BREATHLESS) * std::min(1.0, manner.release));
 			gap = who != 0 && (!s.voiced || s.gap > PLAIN_GAP) ? 0.72 * wanted : wanted;
 			// Whoever pushes hard to sing holds the air back while a consonant hisses: the folds open just enough to leave the mouth what it has in
 			// speech (Bernoulli through both; that they do, an estimate).
@@ -318,15 +369,25 @@ namespace instrument
 			way.past = {way.at[i], way.past.last};
 			return way.at[i];
 		};
+		const auto needs = [](const SpokenSound *s) { return s != nullptr && !s->nose && (s->area == 0.0 || s->obstacle > NEEDS); };
+		const bool presses = needs(consonantAt(clock)) || needs(consonantAt(clock + SEALED_AHEAD));
 		double *organs[] = {&order.organs.jaw, &order.organs.tongue, &order.organs.height, &order.organs.lips, &order.organs.larynx};
 		for (int q = 0; q < 5; ++q)
 			*organs[q] = std::clamp(go(body[q]), 0.0, 1.0);
-		order.organs.velum = std::clamp(go(palate) + knobs.velum, 0.0, 1.0);
+		order.organs.velum = std::clamp(go(palate) + knobs.velum * (1.0 - manner.seal * oral.next(presses ? 1.0 : 0.0, SEALS)), 0.0, 1.0);
 		order.organs.ring = knobs.ring;
 
 		const auto *line = lineAt(clock);
 		const SpokenSound *said = line && line->sound.sound >= 0 && !SpokenSounds::at(line->sound.sound).vowel ? &SpokenSounds::at(line->sound.sound) : nullptr;
 		order.flutter.near = 0.0;
+		const auto *soon = said;
+		for (int k = 0; k < count; ++k)
+			if (lines[k].sound.sound >= 0 && SpokenSounds::at(lines[k].sound.sound).sided && startOf(k) <= clock && clock < lines[k].to)
+				soon = &SpokenSounds::at(lines[k].sound.sound);
+		if (soon && soon->sided)
+			edging = soon->with;
+		const double sided = manner.sides * edges.next(soon && soon->sided ? 1.0 : 0.0, EDGES);
+		order.sides.open = 0.0;
 		const double top = tongue.next(order.organs.tongue, TONGUE_SLOW);
 		for (int with = 0; with < SHUTTERS; ++with)
 		{
@@ -341,6 +402,11 @@ namespace instrument
 			{
 				order.flutter = {slice, std::min(1.0, amount / THERE), loose->beats, loose->area > 0.0 ? LOOSE_REST : CLOSE_REST, 1.0 / larger};
 				stroke.width = std::max(stroke.width, widthOf(BEATING_ROOM * (who == 0 ? 1.0 : 0.8)));
+			}
+			if (sided > 0.0 && with == edging)
+			{
+				stroke.width *= 1.0 - sided;
+				order.sides = {slice, behind * larger, ahead * larger, sided * std::min(1.0, amount)};
 			}
 			stroke.place = slice;
 			stroke.behind = behind * larger;
@@ -367,7 +433,8 @@ namespace instrument
 			const double lasts = line->to >= msOf(UNKNOWN) ? 1000.0 * said->seconds : line->to - line->from;
 			order.piston = -said->widens * SMALLER[who] * std::pow(std::max(0.0, 1.0 - (clock - line->from) / lasts), 0.7);
 		}
-		order.piston = flow.next(order.piston, FLOW_SLOW);
+		order.piston = flow.next(manner.murmur * order.piston, FLOW_SLOW);
+		order.room = room.next(line && line->sound.sound >= 0 ? WIDEST_ROOM * manner.room * (who == 0 ? 1.0 : 0.8) * std::max(1.0, glottis.push / PLAIN_PUSH) : 0.0, ROOM_SLOW);
 		++clock;
 		return order;
 	}

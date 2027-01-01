@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iterator>
 #include "core/rolls/sung/SongText.h"
+#include "core/rolls/tongue/BolMaker.h"
 #include "core/rolls/tongue/TongueMaker.h"
 #include "core/rolls/tongue/VerseMaker.h"
 
@@ -14,6 +15,7 @@ namespace instrument
 	{
 		// Estimates.
 		constexpr double SHORTEST = 0.09; // s: under that, a note is an ornament: it holds the vowel of the one before
+		constexpr double RUNS = 0.2;	  // s: so short, a stroke is one of a run
 		constexpr double LASTS = 1.5;	  // quarters: the voice stays there
 		constexpr double SLIGHT = 1.0e-3; // quarters
 
@@ -42,7 +44,7 @@ namespace instrument
 
 	SongDicer::Lines SongDicer::verse(const Phrase &phrase, const Time &time, std::uint32_t seed, int only)
 	{
-		if (phrase.dice.tongue == nullptr)
+		if (!phrase.dice.speaks())
 			return {};
 		const auto stays = [&](int line) { return only == EVERY ? phrase.dice.kept.count(line) != 0 : line != only; };
 		return answer(phrase, time, seed, {SongText(phrase, time.grid.barQuarters()).lines(), stays, [only](int line) { return line == only; }});
@@ -75,13 +77,17 @@ namespace instrument
 			for (const auto n : notes)
 			{
 				const auto &note = phrase.notes[n];
-				const bool held = n > 0 && !holds[i].empty() && note.length < SHORTEST * time.pace && phrase.notes[n - 1].end() >= note.start - SLIGHT;
+				const bool held = !phrase.dice.bols && n > 0 && !holds[i].empty() && note.length < SHORTEST * time.pace && phrase.notes[n - 1].end() >= note.start - SLIGHT;
 				holds[i].push_back(held);
 				if (!held)
+				{
 					one.places.push_back(placeOf(time.grid, note.start, note.length));
+					one.places.back().quick = note.length < RUNS * time.pace;
+				}
 			}
 		}
-		auto drawn = VerseMaker::draw(*phrase.dice.tongue, phrase.dice.scheme, asked, seed);
+		const int beats = static_cast<int>(std::lround(time.grid.barQuarters() * time.grid.denominator() / 4.0));
+		auto drawn = phrase.dice.bols ? BolMaker::draw(asked, beats, seed) : VerseMaker::draw(*phrase.dice.tongue, phrase.dice.scheme, asked, seed);
 		Lines lines(count);
 		for (std::size_t i = 0; i < count; ++i)
 		{
@@ -107,7 +113,7 @@ namespace instrument
 
 	void SongDicer::roll(Phrase &phrase, const Time &time, std::uint32_t seed, int only)
 	{
-		if (phrase.dice.tongue == nullptr)
+		if (!phrase.dice.speaks())
 			tongue(phrase, ~seed);
 		put(phrase, time, verse(phrase, time, seed, only));
 	}
@@ -123,7 +129,7 @@ namespace instrument
 
 	int SongDicer::more(Phrase &phrase, const Time &time, std::uint32_t seed)
 	{
-		if (phrase.dice.tongue == nullptr)
+		if (!phrase.dice.speaks())
 			tongue(phrase, ~seed);
 		const int first = under(phrase, time), end = std::min(first + STANZA, SungWord::MOST_LINES);
 		for (int line = first; line < end; ++line)

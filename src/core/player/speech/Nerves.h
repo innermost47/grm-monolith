@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include <cmath>
 #include <random>
 
 namespace instrument
@@ -14,11 +15,12 @@ namespace instrument
 	public:
 		explicit Nerves(unsigned seed) : random(seed) {}
 		void start(double unsure); // 1: a grown-up who speaks at ease
+		void calm(double share) { wanted = share; } // of all this, what is left: 1 as they are, 0 a machine
 		void next(); // a millisecond
 		// Each around one: the pitch of both folds, the pull that shuts them, the breath. `unlike`: how much tighter one is than the other.
 		double pitch() const { return tuned; }
-		double grip() const { return shut.pull; }
-		double breath() const { return belly.pull; }
+		double grip() const { return std::pow(shut.pull, ease); }
+		double breath() const { return std::pow(belly.pull, ease); }
 		double unlike() const { return apart; }
 
 	private:
@@ -41,6 +43,7 @@ namespace instrument
 		std::normal_distribution<double> gauss;
 		Command both, closing, pushing;
 		Muscle left, right, shut, belly;
+		double wanted = 1.0, ease = 1.0; // it changes little by little
 		double wavers = 1.0, own = 0.0, clock = 0.0, beat = 850.0, tuned = 1.0, apart = 0.0;
 	};
 }
