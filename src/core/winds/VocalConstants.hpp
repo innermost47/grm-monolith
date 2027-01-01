@@ -74,6 +74,8 @@ namespace instrument::vocal
 	constexpr const char *MOUTH_KEYS_ID = "voice_mouth_keys"; // the keys are a mouth, for whoever sings words
 	constexpr const char *WORD_KEYS_ID = "voice_word_keys", *TIED_KEYS_ID = "voice_tied_keys", *REST_LINE_ID = "voice_rest_line"; // or they sing its song, a key, a syllable
 	constexpr const char *BELLY_ID = "voice_belly", *WHEEL_ID = "voice_wheel", *FEELING_ID = "voice_feeling", *PHRASING_ID = "voice_phrasing";
+	constexpr const char *SLIDE_ID = "voice_slide", *SCOOP_ID = "voice_scoop", *VIBRATO_ID = "voice_vibrato"; // the line of whoever sings words
+	constexpr double WIDEST_SCOOP = 200.0, WIDEST_VIBRATO = 100.0; // cents
 	constexpr double BELLY_PUSH = 1.0, BELLY_SECONDS = 0.18; // times that pressure, time constant
 	enum Wheel { WheelVibrato, WheelBreath, WheelFeeling };
 	constexpr const char *WHEELS[] = {"Pitch vibrato", "Breath", "Calm to growl"};

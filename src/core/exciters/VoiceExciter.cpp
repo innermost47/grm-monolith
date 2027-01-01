@@ -51,6 +51,7 @@ namespace instrument
 		who = c.singer;
 		sampleRate = c.sampleRate;
 		frequency = c.frequency;
+		firmness = std::clamp(c.velocity, 0.0, 1.0);
 		shutting = 0;
 		if (same)
 			goOn();
@@ -110,6 +111,7 @@ namespace instrument
 		large = plan.folds;
 		for (int v = 0; v < CHOIR_VOICES; ++v)
 		{
+			pitch[v].draw(drawn());
 			pitch[v].start(v, frequency, vibrato(), sampleRate, plan.style == vocal::Words ? 0.0 : 1.0);
 			singers[v].take(who, breath::FULL * (1.0 - vocal::CHOIR_BREATH_STAGGER * v), sampleRate);
 			entering[v] = 0.0;
@@ -131,8 +133,16 @@ namespace instrument
 	// Throat singers hold a straight note.
 	double VoiceExciter::vibrato() const
 	{
-		return plan.throat != vocal::ClearThroat || plan.style == vocal::Overtone ? 0.0
+		return plan.throat != vocal::ClearThroat || plan.style == vocal::Overtone ? 0.0 : plan.line.drawn ? plan.line.vibrato
 			: plan.style == vocal::Choir ? VIBRATO_DEPTH_CENTS : vocal::SOLO_VIBRATO_CENTS;
+	}
+
+	// The softer a voice begins, the nearer to its note.
+	PitchLine VoiceExciter::drawn() const
+	{
+		auto line = plan.line;
+		line.scoop *= firmness;
+		return line;
 	}
 
 	void VoiceExciter::still()
@@ -192,6 +202,7 @@ namespace instrument
 		const auto &squeeze = (plan.style == vocal::Words ? vocal::WORDS_SQUEEZES : vocal::SQUEEZES)[plan.throat];
 		for (int v = 0; v < section(); ++v)
 		{
+			pitch[v].draw(drawn());
 			pitch[v].aim(frequency);
 			stretched[v] = pitch[v].muscles();
 			singers[v].breathe(c.breathing, c.bars, false);
@@ -204,7 +215,7 @@ namespace instrument
 				organs.larynx = std::clamp(organs.larynx + felt.larynx, 0.0, 1.0);
 				pitch[v].swing(felt.vibrato * vibrato());
 				mouth.says().hold(organs, felt.jaw);
-				singers[v].lean(punch + plan.phrasing * Phrasing::hand(c.bars));
+				singers[v].lean(punch + plan.phrasing * (Phrasing::hand(c.bars) + Phrasing::swell(pitch[v].held())));
 				singers[v].say(mouth, {stretched[v], std::pow(gap / (smaller * vocal::GAP_EASY), vocal::GAP_PARTS) * felt.gap * last, plan.leak + felt.leak, large, felt.unlike, squeeze.rate, squeeze.apart * smaller, felt.rim, felt.rimmed * smaller},
 					(effort + std::max(0.0, loud - effort) * felt.effort) * felt.breath * (1.0 - Phrasing::FALLS * ending), c.tractLength);
 				continue;

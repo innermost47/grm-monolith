@@ -80,6 +80,12 @@ int main(int argc, char **argv)
 		ok &= held(hears(juce::String("m1_") + knob), __LINE__);
 	if (snapshots)
 		ok &= held(preview(editor, "voice-body.png"), __LINE__);
+	// Whoever sings words has a line of their own to draw; the others say why they have none.
+	set(state, "m1_voice_style", vocal::Words);
+	flushChanges();
+	for (const char *knob : {vocal::SLIDE_ID, vocal::SCOOP_ID, vocal::VIBRATO_ID})
+		ok &= held(hears(juce::String("m1_") + knob), __LINE__);
+	ok &= held(preview(editor, "voice-line.png"), __LINE__);
 	set(state, "m1_voice_style", vocal::Overtone);
 	flushChanges();
 	// A voice can run out of breath, or breathe in time: with the lungs, on the right.

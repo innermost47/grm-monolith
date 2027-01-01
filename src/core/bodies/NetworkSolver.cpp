@@ -128,6 +128,9 @@ namespace instrument
 			m.vocal.wheelStirs = wheel == vocal::WheelFeeling && m.vocal.style == vocal::Words;
 			m.vocal.feeling = s.get(p + vocal::FEELING_ID, static_cast<float>(100.0 * Feeling::PLAIN)) / 100.0;
 			m.vocal.phrasing = s.get(p + vocal::PHRASING_ID, 0.0f) / 100.0;
+			const PitchLine usual;
+			m.vocal.line = {m.vocal.style == vocal::Words, s.get(p + vocal::SLIDE_ID, static_cast<float>(100.0 * usual.slide)) / 100.0, s.get(p + vocal::SCOOP_ID, static_cast<float>(usual.scoop)),
+				s.get(p + vocal::VIBRATO_ID, static_cast<float>(usual.vibrato))};
 			m.harmonic = s[p + vocal::HARMONIC_ID];
 			m.singer = static_cast<int>(s.get(p + vocal::SINGER_ID, SingerMan));
 			m.breathing = static_cast<Breathing>(std::clamp(static_cast<int>(s.get(p + breath::PARAMETER, 0.0f)), 0, BREATHING_COUNT - 1));

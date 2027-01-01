@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/winds/PitchLine.hpp"
 
 namespace instrument
 {
@@ -14,6 +15,8 @@ namespace instrument
 		// Another note on the same breath: the pitch slides there from where it is, and the vibrato comes again.
 		void join(double hz, double vibratoCents);
 		void aim(double hz);
+		void draw(const PitchLine &wanted) { line = wanted; }
+		double held() const { return seconds - began; } // s, since the note began
 		void swing(double cents) { vibratoCents = cents; } // as wide as that from now on
 		// Frequency of the coming sample, Hz.
 		double next();
@@ -21,10 +24,14 @@ namespace instrument
 
 	private:
 		void refresh();
+		void turnTo(double wanted); // another note, log2 Hz: how slowly the muscles go there
 
 		double target = 0.0;  // log2 Hz
 		double current = 0.0; // log2 Hz, sliding to the target
 		double slideKeep = 0.0;
+		PitchLine line;
+		double speed = 0.0;	  // octaves a second, of a drawn line
+		double slowness = 0.02; // s, its time constant
 		double seconds = 0.0; // since the singer began
 		double began = 0.0;	  // s, when the note did
 		double swung = 0.0;	  // cents, of the vibrato now

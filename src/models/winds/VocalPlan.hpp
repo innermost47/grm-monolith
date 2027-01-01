@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
 #include "core/winds/VocalConstants.hpp"
+#include "models/winds/PitchLine.hpp"
 
 namespace instrument
 {
@@ -18,5 +19,6 @@ namespace instrument
 		bool wheelStirs = false; // or it stirs the singer
 		double feeling = 0.35;	 // 0 to 1, from calm to fury: see Feeling
 		double phrasing = 0.0;	 // 0 to 1, how much they shape the line by themselves: see Phrasing
+		PitchLine line;
 	};
 }

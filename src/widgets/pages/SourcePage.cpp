@@ -61,9 +61,9 @@ void SourcePage::makeVoice()
 	throat = &menu(THROAT_ID, "Throat", "The folds above the vocal folds. Squeezed: they narrow the way out, as in Mongolian singing. Kargyraa: slack and close, they beat once for two pulses, an octave below the key.");
 	pushing = &menu(WHEEL_ID, "Modulation wheel", "Pitch vibrato: the note bends to and fro. Breath: the wheel pushes harder than the key asked for, and brought back down it calms the note, however hard it was struck. Calm to growl, for Singing words: the wheel stirs the singer, from wherever Feeling is up to fury, and its very top growls. The key still gives the breath.");
 	section("The breath in it");
-	knobs({"force", "hardness", FEELING_ID, PHRASING_ID, HARMONIC_ID, BELLY_ID, FADE_ID, "release"});
-	section("The body");
-	knobs({RING_ID, FOLDS_ID});
+	knobs({"force", "hardness", FEELING_ID, PHRASING_ID, HARMONIC_ID, BELLY_ID, FADE_ID});
+	section("The line, and the body");
+	knobs({SLIDE_ID, SCOOP_ID, VIBRATO_ID, RING_ID, FOLDS_ID, "release"});
 	follow(STYLE_ID);
 }
 

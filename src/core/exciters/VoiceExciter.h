@@ -52,6 +52,7 @@ namespace instrument
 		double nasalFlow() const { return throughNose; }
 		double nasalSound() const override { return fromNose; }
 		bool sniffing() const override;
+		bool drawsLines() const override { return plan.line.drawn && sounds(); }
 		int singer() const override { return sounds() && plan.style != vocal::Legacy ? who : -1; }
 
 		static double glottalFlow(double phase, double closing);
@@ -64,6 +65,7 @@ namespace instrument
 		void gather();
 		void goOn();
 		double vibrato() const; // cents
+		PitchLine drawn() const;
 		bool sounds() const { return envelope.isActive() || settling > 0; }
 		bool stirs() const; // the air of those who leave
 		void still(); // no air moves any more
@@ -94,6 +96,7 @@ namespace instrument
 		double frequency = 110.0;
 		double stretched[CHOIR_VOICES] = {110.0, 110.0, 110.0}; // Hz, what the folds of each are stretched for
 		double large = 1.0; // of the folds now, on their way to the plan's
+		double firmness = 0.5; // how hard the note began
 		double punch = 0.0; // what the belly still adds to the pressure of the note, over it
 		double sampleRate = 48000.0;
 		double closing = 0.16;

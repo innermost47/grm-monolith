@@ -53,6 +53,7 @@ namespace instrument
 				voice.utter(syllable, lead);
 		}
 		const Speaker *speaker() const { return current == &voice ? voice.speaker() : nullptr; }
+		bool drawsLines() const { return current != nullptr && current->drawsLines(); }
 		int singer() const { return current != nullptr ? current->singer() : -1; }
 		bool sniffing() const { return current != nullptr && current->sniffing(); }
 

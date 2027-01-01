@@ -29,6 +29,7 @@
 #include "core/tuning/Tuning.h"
 #include "core/midi/TouchConstants.hpp"
 #include "core/player/speech/Feeling.h"
+#include "models/winds/PitchLine.hpp"
 #include "core/midi/WheelConstants.hpp"
 #include <algorithm>
 #include <iterator>
@@ -318,6 +319,19 @@ namespace instrument
 				const auto prefix = ParameterRegistry::modulePrefix(i);
 				p.push_back(ParamDef::Float(prefix + vocal::FEELING_ID, "Feeling", 0.0f, 100.0f, toFloat(100.0 * Feeling::PLAIN), "%"));
 				p.push_back(ParamDef::Float(prefix + vocal::PHRASING_ID, "Phrasing", 0.0f, 100.0f, 0.0f, "%"));
+			}
+		}
+
+		// The line of whoever sings words, from note to note.
+		void addVoiceLine(std::vector<ParamDef> &p)
+		{
+			const PitchLine usual;
+			for (int i = 0; i < NUM_MODULES; ++i)
+			{
+				const auto prefix = ParameterRegistry::modulePrefix(i);
+				p.push_back(ParamDef::Float(prefix + vocal::SLIDE_ID, "Slide", 0.0f, 100.0f, toFloat(100.0 * usual.slide), "%"));
+				p.push_back(ParamDef::Float(prefix + vocal::SCOOP_ID, "Scoop", 0.0f, toFloat(vocal::WIDEST_SCOOP), toFloat(usual.scoop), "cents"));
+				p.push_back(ParamDef::Float(prefix + vocal::VIBRATO_ID, "Vibrato", 0.0f, toFloat(vocal::WIDEST_VIBRATO), toFloat(usual.vibrato), "cents"));
 			}
 		}
 
@@ -844,6 +858,7 @@ namespace instrument
 			addMouthKeys(p);
 			addWordKeys(p);
 			addVoiceFeeling(p);
+			addVoiceLine(p);
 			return p;
 		}();
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/player/speech/Phrasing.h"
+#include <algorithm>
 #include <cmath>
 
 namespace instrument
@@ -13,6 +14,7 @@ namespace instrument
 		constexpr double FIRST = 1.0, HALF = 0.8, OTHERS = 0.55; // of a beat in its bar (estimates)
 		// The pressure falls at the end of what is stated (Herman, Beckman & Honda, ICSLP 1996): over how long, an estimate.
 		constexpr double LAST = 0.45; // s
+		constexpr double OPEN = 0.3, FULLEST = 0.35; // of the breath, s: the swell of a note (estimates)
 
 		double weight(int beat, int beats)
 		{
@@ -30,6 +32,12 @@ namespace instrument
 		const double one = clock.seconds / beats, at = clock.bars * beats, last = std::floor(at), since = (at - last) * one, left = one - since;
 		const int beat = static_cast<int>(static_cast<long long>(last) % beats);
 		return ARM * (weight(beat, beats) * bump(since / GOES) + weight(beat + 1, beats) * bump(left / COMES));
+	}
+
+	double Phrasing::swell(double since)
+	{
+		const double x = std::max(0.0, since) / FULLEST;
+		return OPEN * x * x * std::exp(2.0 * (1.0 - x));
 	}
 
 	double Phrasing::ending(const BarClock &clock)

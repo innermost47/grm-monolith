@@ -11,6 +11,7 @@ namespace instrument
 	{
 	public:
 		static double hand(const BarClock &clock);	// of the breath of the note, what the arm adds to it now
+		static double swell(double since); // of that breath too: a held note opens, then thins, so many s after it began
 		static double ending(const BarClock &clock); // how far the last syllable is let go, 0 to 1
 		static constexpr double FALLS = 0.3, OPENS = 0.5; // of the breath, and of the gap in octaves, once it is (estimates)
 	};

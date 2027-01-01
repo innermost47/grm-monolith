@@ -779,6 +779,8 @@ namespace instrument
 		setTouch(moduleIdx, touch);
 		moduleDamper[moduleIdx] = keyDamping(moduleIdx, m);
 		gliding[moduleIdx] = true;
+		if (exciters[moduleIdx].drawsLines()) // the muscles of a singer slide by themselves
+			moduleF0[moduleIdx] = glideTargetF0[moduleIdx];
 		bodyStale[moduleIdx] = true;
 		return true;
 	}

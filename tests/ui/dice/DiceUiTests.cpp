@@ -122,7 +122,7 @@ int main()
 	Studio s;
 	auto &data = s.data;
 	const PatternId alpha{0, 0, 0}, beta{0, 1, 0}, gamma{0, 2, 0}, delta{0, 3, 0};
-	constexpr int TURNS = 40; // it is chance: enough of them to tell it from a habit
+	constexpr int TURNS = 300; // it is chance: enough of them to tell it from a habit
 
 	// The option, in the menu of the track that listens.
 	check(!s.offers(1, DrawMenu::Follow), "a track that listens to nobody has nobody to follow");
@@ -142,16 +142,21 @@ int main()
 	const auto a2 = s.steps(alpha), b2 = s.steps(beta);
 	check(s.undo() && s.steps(alpha) == a && s.steps(beta) == b, "one undo takes both back");
 	check(s.redo() && s.steps(alpha) == a2 && s.steps(beta) == b2, "and one redo gives both again");
-	double fresh = 0.0, stale = 0.0;
+	double fresh = 0.0, stale = 0.0, spread = 0.0;
 	for (int turn = 0; turn < TURNS; ++turn)
 	{
 		const auto before = s.strokes(alpha);
 		s.dice();
-		fresh += shared(s.strokes(beta), s.strokes(alpha)) / TURNS;
-		stale += shared(s.strokes(beta), before) / TURNS;
+		const double now = shared(s.strokes(beta), s.strokes(alpha)), then = shared(s.strokes(beta), before);
+		fresh += now / TURNS;
+		stale += then / TURNS;
+		spread += (then - now) * (then - now) / TURNS;
 	}
-	std::printf("    strokes of Beta on those of Alpha: %.0f %% as it is now, %.0f %% as it was before\n", 100.0 * fresh, 100.0 * stale);
-	check(fresh < 0.3 && fresh < 0.7 * stale, "it answers what was just drawn, not what was there before");
+	// A hand that did not listen would fall on the one as often as on the other. Two fixed shares told them apart, and chance alone crossed them nine
+	// times out of twenty: how far the two are from each other is weighed against what chance does to that many draws.
+	const double apart = stale - fresh, doubt = std::sqrt(std::max(1e-9, spread - apart * apart) / TURNS);
+	std::printf("    strokes of Beta on those of Alpha: %.0f %% as it is now, %.0f %% as it was before, %.1f times the doubt apart\n", 100.0 * fresh, 100.0 * stale, apart / doubt);
+	check(apart > 3.0 * doubt, "it answers what was just drawn, not what was there before");
 
 	// Another pattern, a track that would not start, a mute.
 	s.pattern(1);
