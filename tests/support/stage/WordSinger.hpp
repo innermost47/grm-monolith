@@ -47,6 +47,7 @@ namespace grmtest
 			body.size = vocal::TRACT_LENGTHS[who];
 			voice->arm(*model, RATE);
 		}
+		SpeechManner &manner() { return model->modules[0].vocal.manner; }
 		void sing(int note, const Syllable &words, double lead = Utterance::AT_ONCE, double velocity = 0.8)
 		{
 			voice->triggerModule(0, note, velocity, *model, RATE);

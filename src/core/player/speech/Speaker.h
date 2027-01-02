@@ -55,5 +55,6 @@ namespace instrument
 		MouthOrder rest;
 		const MouthOrder *order = &rest;
 		MouthGesture opened;
+		double lipTravel = 0.0; // forward travel for a hiss, independently of the opening
 	};
 }

@@ -114,6 +114,14 @@ namespace instrument
 			at = close(mouth, at, share);
 		mouth.end(at);
 		since = at;
+		if (first < 1.0 && next.before[0].which >= 0 && next.vowels[0].which >= 0)
+		{
+			// The lips can be in place already, but the pressure behind a stop or a labiodental jet still has to build.
+			const auto &start = next.before[0];
+			const auto &sound = SpokenSounds::at(start.which);
+			if (sound.with == ShutLips && !sound.nose && (sound.area == 0.0 || sound.obstacle > 1.0))
+				first += (1.0 - first) * std::min(1.0, BRIEF / lengthOf(start));
+		}
 		at = say(mouth, next.before, 0, at, share, first);
 		opened = at;
 		const bool vowel = next.vowels[0].which >= 0;

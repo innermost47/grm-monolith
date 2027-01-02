@@ -30,6 +30,10 @@ namespace instrument
 		constexpr int TUBE = 5, TUBE_ENDS = 10, THROAT_ENDS = 25; // slices: the larynx, then the throat
 		// Each millisecond: a mouth twice as long in 50 ms at the least. Faster, the air that a shut mouth holds is heard squirting (estimate).
 		constexpr double GROWS = 1.014;
+		// Sibilants can bring the lips forward without closing them (Toda et al., ICPhS 2003). Use the two tongue positions
+		// already modelled and the same travel as rounded vowels. The muscle time is an estimate, as for the lips in Diction.
+		const double ALVEOLAR = SpokenSounds::at(SpokenSounds::find("s")).place, POSTALVEOLAR = SpokenSounds::at(SpokenSounds::find("\xca\x83")).place;
+		constexpr double LIP_TIME = 21.0; // ms
 		constexpr double ROWS = 1.2; // octaves, from their own teeth to rows twice and more as near, or as far (estimate)
 		constexpr double SHARP = 1.0;	// cm: wider, a place makes no jet for the teeth
 		constexpr double FROM_TEETH[SINGER_COUNT] = {33.0, 30.0, 30.0}; // slices
@@ -42,7 +46,7 @@ namespace instrument
 		rate = steps * sampleRate;
 		clock = pushed = passed = nerveStep = 0.0;
 		nerve = leans = 1.0;
-		leaning = leansStep = loaded = 0.0;
+		leaning = leansStep = loaded = lipTravel = 0.0;
 		grown = 0.0; // born with the length that is asked first
 		ribs = heaves = tissue[0] = tissue[1] = 0.0;
 		ringing = flesh.chest;
@@ -96,7 +100,17 @@ namespace instrument
 		leansStep = (share * (1.0 + leaning + KICK * manner.attack * loaded * std::clamp((HIGHEST - pushed) / PLAIN, LEFT, 1.0) - leans)) / (0.001 * rate);
 		grown = grown > 0.0 ? grown * std::clamp(length / grown, 1.0 / GROWS, GROWS) : length;
 		const auto &build = people::BUILDS[who];
-		opened = opener.open(build, Mouth::pouting(order->organs), held.hz * grown);
+		auto gesture = Mouth::pouting(order->organs);
+		double travel = 0.0;
+		if (said >= 0 && SpokenSounds::at(said).teeth)
+		{
+			const double front = people::sliceOf(who, ALVEOLAR).place, back = people::sliceOf(who, POSTALVEOLAR).place;
+			const auto &tip = order->strokes[ShutTip];
+			travel = tip.amount * (std::clamp((front - tip.place) / (front - back), 0.0, 1.0) - gesture.push);
+		}
+		lipTravel += (travel - lipTravel) / LIP_TIME;
+		gesture.push = std::clamp(gesture.push + lipTravel, 0.0, 1.0);
+		opened = opener.open(build, gesture, held.hz * grown);
 		auto mouth = Mouth::airway(build, opened);
 		mouth.step *= grown;
 		mouth.velum *= grown;
@@ -112,9 +126,13 @@ namespace instrument
 				mouth.area[i] = std::cbrt(mouth.area[i] * mouth.area[i] * mouth.area[i] + order->room * order->room * order->room);
 		Teeth::put(mouth, people::TEETH[who] * std::exp2(ROWS * (1.0 - 2.0 * manner.teeth)), opened.jaw);
 		double front = 0.0; // how much of a narrowing is where its jet meets the teeth
-		for (const auto &s : order->strokes)
-			if (s.amount > 0.0 && s.place > FROM_TEETH[who] && s.width < SHARP)
+		// A lip against the upper teeth makes its own edge. Only an upstream jet depends on the gap between the rows.
+		for (std::size_t i = 0; i < order->strokes.size(); ++i)
+		{
+			const auto &s = order->strokes[i];
+			if (i != ShutLips && s.amount > 0.0 && s.place > FROM_TEETH[who] && s.width < SHARP)
 				front = std::max(front, s.amount);
+		}
 		MouthStrokes::put(mouth, order->strokes);
 		air.shape(mouth, Mouth::velarOpening(who, opened), 1.0 + (order->obstacle - 1.0) * (1.0 - front * (1.0 - Teeth::struck(opened.jaw))), order->piston);
 		air.flutter(order->flutter);

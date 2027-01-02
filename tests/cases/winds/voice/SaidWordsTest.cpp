@@ -178,6 +178,57 @@ namespace grmtest
 			return ok;
 		}
 
+		// What reaches the listener before the vowel: the high jet, where it is centred, and the low voice behind it.
+		struct Attack { double at, jet, centre, voice, vowel; };
+
+		Attack attack(int who, const char *symbol, int shape = -1, double ready = SpeechManner{}.ready)
+		{
+			WordSinger singer(who, vocal::Words);
+			singer.manner().ready = ready;
+			auto word = syllable({symbol}, {"a"});
+			word.before[0].shape = static_cast<std::int8_t>(shape);
+			singer.sing(NOTES[who], word);
+			const int a = SpokenSounds::find("a");
+			while (singer.now() < 0.2 && (singer.speaker() == nullptr || singer.speaker()->says().sound() != a))
+				singer.hear(0.001);
+			const double at = singer.now();
+			singer.hear(0.36);
+			const bool stop = *symbol == 'p';
+			auto samples = singer.part(std::max(0.0, at - (stop ? 0.032 : 0.05)), at + (stop ? 0.006 : 0.0));
+			const double n = static_cast<double>(samples.size());
+			for (std::size_t i = 0; i < samples.size(); ++i)
+				samples[i] *= 1.0 - std::cos(2.0 * instrument::PI * i / n);
+			const auto bins = ExactSpectrum::power(samples);
+			double voice = 1e-20, jet = 1e-20, centre = 0.0;
+			for (std::size_t i = 1; i < bins.size(); ++i)
+			{
+				const double hz = i * RATE / n;
+				if (hz < 1200.0)
+					voice += bins[i];
+				if (hz > 3000.0 && hz < 14000.0)
+				{
+					jet += bins[i];
+					centre += hz * bins[i];
+				}
+			}
+			const double vowel = singer.level(at + 0.18, at + 0.32);
+			const auto relative = [&](double power) { return 10.0 * std::log10(power / (n * n)) - vowel; };
+			std::printf("  %s %s: %.0f ms, jet %.1f, centre %.0f, voice %.1f, vowel %.1f\n", PEOPLE[who], symbol, 1000.0 * at, relative(jet), centre / jet, relative(voice), vowel);
+			return {at, relative(jet), centre / jet, relative(voice), vowel};
+		}
+
+		bool attacks(int who)
+		{
+			const auto f = attack(who, "f"), v = attack(who, "v"), p = attack(who, "p");
+			const auto s = attack(who, "s"), sh = attack(who, "\xca\x83"), shifted = attack(who, "s", 100);
+			const auto waiting = attack(who, "p", -1, 0.0);
+			// Regression bounds relative to the following vowel. Before the lip gesture the burst fell 49 to 55 dB below it.
+			const bool lips = f.jet > -25.0 && p.jet > -43.0 && v.voice > -16.0 && v.voice > f.voice + 12.0;
+			const bool timing = p.at < waiting.at && p.at < 0.1 && f.at < 0.1 && v.at < 0.1;
+			const bool contrast = s.centre > sh.centre + 1000.0 && std::abs(shifted.centre - sh.centre) < 100.0;
+			return lips && timing && contrast && std::min({f.vowel, v.vowel, p.vowel, s.vowel, sh.vowel}) > -60.0;
+		}
+
 		bool nothingAllocated()
 		{
 			WordSinger singer(0, vocal::Words);
@@ -218,6 +269,7 @@ namespace grmtest
 			ok &= held(who);
 			ok &= said(who);
 			ok &= endings(who);
+			ok &= attacks(who);
 		}
 		std::string told[3];
 		std::future<bool> all[3];
