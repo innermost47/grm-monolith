@@ -17,6 +17,15 @@ namespace grmtest
 		constexpr double BAR = 4.0;
 		struct Case { const char *typed, *heard; };
 		constexpr Case FRENCH[] = {
+			{"sur le car-reau de la fe-n\xc3\xaa" "tre", "sy\xca\x81 l\xc9\x99 ka-\xca\x81o d\xc9\x99 la f\xc9\x99-n\xc9\x9bt\xca\x81"},
+			{"s'a-gi-tent de pe-tits \xc3\xaa" "tres", "sa-\xca\x92i-t\xc9\x99 d\xc9\x99 p\xc9\x99-ti z\xc9\x9bt\xca\x81"},
+			{"s'agitent", "sa-\xca\x92it"},
+			{"ils tournent ils dansent", "il tu\xca\x81n il d\xc9\x91\xcc\x83s"},
+			{"tous en ca-dence", "tu z\xc9\x91\xcc\x83 ka-d\xc9\x91\xcc\x83s"},
+			{"petits, amis", "p\xc9\x99-ti a-mi"},
+			{"petits h\xc3\xa9ros", "p\xc9\x99-ti e-\xca\x81o"},
+			{"dio di-o", "djo di-o"},
+			{"lu-i lou-er", "ly-i lu-e"},
 			{"lait rue", "l\xc9\x9b \xca\x81y"},
 			{"comme une lune", "k\xc9\x94m yn lyn"},
 			{"comment \xc3\xa7" "a manque", "k\xc9\x94-m\xc9\x91\xcc\x83 sa m\xc9\x91\xcc\x83k"},

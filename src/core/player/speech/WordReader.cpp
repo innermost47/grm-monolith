@@ -139,13 +139,10 @@ namespace instrument
 	// The words of a line are read together: what one says depends on those around it.
 	std::vector<SungWord> WordReader::spelt(const juce::StringArray &tokens, Spelling spelling)
 	{
-		struct Token { std::vector<int> places, cuts; }; // where its letters stand, and those a hyphen stands before
 		std::vector<SpeltWord> line;
-		std::vector<Token> own;
 		for (const auto &token : tokens)
 		{
 			SpeltWord word;
-			Token one;
 			bool hyphen = false;
 			const auto text = lower(token);
 			for (int i = 0; i < text.length(); ++i)
@@ -158,12 +155,11 @@ namespace instrument
 					continue;
 				}
 				if (std::exchange(hyphen, false) && !word.letters.empty())
-					one.cuts.push_back(static_cast<int>(word.letters.size()));
+					word.cuts.push_back(static_cast<int>(word.letters.size()));
 				word.letters += letter;
-				one.places.push_back(i);
+				word.places.push_back(i);
 			}
 			line.push_back(std::move(word));
-			own.push_back(std::move(one));
 		}
 		spelling == Spelling::French ? FrenchSpelling::read(line) : EnglishSpelling::read(line);
 		std::vector<SungWord> words;
@@ -174,7 +170,7 @@ namespace instrument
 				words.push_back(read(tokens[static_cast<int>(i)]));
 				continue;
 			}
-			auto said = SyllableCutter::cut(tokens[static_cast<int>(i)], own[i].places, own[i].cuts, std::move(line[i].pieces));
+			auto said = SyllableCutter::cut(tokens[static_cast<int>(i)], line[i].places, line[i].cuts, std::move(line[i].pieces));
 			auto &first = said.front().sounds.before;
 			const bool lets = first[0].which >= 0 && first[1].which != SpokenSounds::find("s") && !SpokenSounds::at(first[0].which).voiced && SpokenSounds::at(first[0].which).area == 0.0;
 			first[0].puffed = spelling == Spelling::English && lets; // an English word opens its p, t and k with a breath

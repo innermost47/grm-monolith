@@ -48,7 +48,7 @@ namespace instrument
 			{"", "rr", "", "R"}, {"", "r", "", "R"}, {"", "sch", "", "S"}, {"", "sh", "", "S"}, {"", "ss", "", "s"}, {"", "sc", "E", "s"}, {"V", "s", "V", "z"},
 			{"", "s", "_", ""}, {"", "s", "", "s"}, {"", "tt", "", "t"}, {"", "th", "", "t"}, {"s", "ti", "on", "t j"}, {"", "ti", "on", "s j"},
 			{"a", "ti", "en", "s j"}, {"s c", "t", "_ s_", "t"}, {"", "t", "S", ""}, {"", "t", "", "t"}, {"", "ueil", "", "9 j"}, {"", "uin", "N", "H e~"},
-			{"", "un", "N", "9~"}, {"parf", "um", "S", "9~"}, {"", "um", "S", "O m"}, {"", "um", "N", "9~"}, {"", "uy", "V", "H i j"}, {"", "ui", "", "H i"},
+			{"", "un", "N", "9~"}, {"parf", "um", "S", "9~"}, {"", "um", "S", "O m"}, {"", "um", "N", "9~"}, {"", "uy", "V", "H i j"},
 			{"", "u", "F", "y"}, {"", "u", "V", "H"}, {"", "u", "", "y"}, {"", "v", "", "v"}, {"", "w", "", "w"}, {"_e", "x", "V", "g z"},
 			{"_e", "xh", "V", "g z"}, {"", "xc", "E", "k s"}, {"", "x", "S", ""}, {"", "x", "", "k s"}, {"", "yn", "N", "e~"}, {"", "ym", "N", "e~"},
 			{"", "y", "V", "j"}, {"", "y", "", "i"}, {"", "zz", "", "z"}, {"", "z", "_", ""}, {"", "z", "", "z"}};
@@ -56,7 +56,8 @@ namespace instrument
 		// What a word says of its last letter when the next one begins with a vowel.
 		struct Lends { const char *word, *sound; };
 		constexpr Lends LENDS[] = {{"les", "z"}, {"des", "z"}, {"mes", "z"}, {"tes", "z"}, {"ses", "z"}, {"ces", "z"}, {"nous", "z"}, {"vous", "z"}, {"ils", "z"}, {"elles", "z"}, {"aux", "z"}, {"dans", "z"}, {"sans", "z"}, {"chez", "z"}, {"deux", "z"}, {"trois", "z"},
-			{"tr2s", "z"}, {"un", "n"}, {"on", "n"}, {"mon", "n"}, {"ton", "n"}, {"son", "n"}, {"en", "n"}, {"bien", "n"}, {"petit", "t"}, {"grand", "t"}, {"quand", "t"}, {"est", "t"}, {"c'est", "t"}, {"sont", "t"}};
+			{"tr2s", "z"}, {"petits", "z"}, {"petites", "z"}, {"grands", "z"}, {"grandes", "z"}, {"beaux", "z"}, {"bons", "z"}, {"bonnes", "z"}, {"vieux", "z"}, {"jeunes", "z"}, {"tous", "z"},
+			{"un", "n"}, {"on", "n"}, {"mon", "n"}, {"ton", "n"}, {"son", "n"}, {"en", "n"}, {"bien", "n"}, {"petit", "t"}, {"grand", "t"}, {"quand", "t"}, {"est", "t"}, {"c'est", "t"}, {"sont", "t"}};
 		constexpr const char *ALONE[] = {"et", "oui", "onze", "huit", "ou7", "haut", "hauts", "haute", "h1ros", "hibou", "hasard", "honte", "hache", "hanche", "haine", "harpe", "hurle", "hurler", "hors", "huitante"};
 		constexpr std::size_t BETWEEN = 3; // words, from who does it to what they do: ils ne se parlent
 
@@ -75,12 +76,28 @@ namespace instrument
 		for (std::size_t i = 0; i < line.size(); ++i)
 		{
 			auto letters = line[i].letters;
-			bool many = false;
+			// A reflexive verb may lead its subject. Its written -ent stays silent even without a preceding plural pronoun.
+			bool many = letters.rfind("s'", 0) == 0;
 			for (std::size_t k = 1; k <= std::min(i, BETWEEN); ++k)
 				many |= isMany(line[i - k].letters);
 			if (many && letters.size() > 4 && letters.compare(letters.size() - 3, 3, "ent") == 0)
 				letters.replace(letters.size() - 2, 2, 2, LetterRules::MUTE);
 			line[i].pieces = RULES.read(letters);
+			// A written cut after a glide asks for a vowel on that note (di-o). A glide beside a vowel, as in "ail", stays with it.
+			if (!line[i].cuts.empty())
+				for (auto &piece : line[i].pieces)
+				{
+					const int end = piece.from + piece.length;
+					if (piece.sounds.size() != 1 || !std::binary_search(line[i].cuts.begin(), line[i].cuts.end(), end))
+						continue;
+					auto &sound = piece.sounds.front();
+					if (sound == SpokenSounds::find("j") && piece.length == 1 && letters[piece.from] == 'i')
+						sound = SpokenSounds::find("i");
+					else if (sound == SpokenSounds::find("\xc9\xa5") && piece.length == 1 && letters[piece.from] == 'u')
+						sound = SpokenSounds::find("y");
+					else if (sound == SpokenSounds::find("w") && letters.compare(piece.from, piece.length, "ou") == 0)
+						sound = SpokenSounds::find("u");
+				}
 		}
 		for (std::size_t i = 0; i + 1 < line.size(); ++i)
 		{

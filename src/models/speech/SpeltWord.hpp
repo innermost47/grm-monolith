@@ -13,5 +13,6 @@ namespace instrument
 		std::string letters;
 		bool stops = false; // something is written after it: nothing is carried over to the next word
 		std::vector<SpeltPiece> pieces;
+		std::vector<int> places, cuts; // positions in the typed word, and syllable boundaries chosen by the artist
 	};
 }
