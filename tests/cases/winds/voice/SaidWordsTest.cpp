@@ -13,6 +13,7 @@
 #include "core/player/speech/SpokenSounds.h"
 #include "core/winds/VocalSolver.h"
 #include "support/measure/AllocationTracker.h"
+#include "support/measure/ExactSpectrum.h"
 #include "support/measure/PitchDetector.h"
 #include "support/stage/WordSinger.hpp"
 
@@ -136,6 +137,47 @@ namespace grmtest
 			return ok && loudest < 12.0;
 		}
 
+		// Compare equal 60 ms windows at the fundamental and its first two overtones. A residual hiss is not a vowel.
+		double voicedLevel(const WordSinger &singer, int note, double from)
+		{
+			auto samples = singer.part(from, from + 0.06);
+			const double hz = 440.0 * std::exp2((note - 69) / 12.0);
+			for (std::size_t i = 0; i < samples.size(); ++i)
+				samples[i] *= 1.0 - std::cos(2.0 * instrument::PI * i / samples.size());
+			const auto bins = ExactSpectrum::power(samples);
+			double power = 1e-20;
+			for (std::size_t i = 1; i < bins.size() && i * RATE < 3.3 * hz * samples.size(); ++i)
+			{
+				const double harmonic = i * RATE / (samples.size() * hz);
+				const double nearest = std::round(harmonic);
+				if (nearest >= 1.0 && std::abs(harmonic - nearest) <= 0.08 * nearest + RATE / (samples.size() * hz))
+					power += bins[i];
+			}
+			return 10.0 * std::log10(power / (samples.size() * samples.size()));
+		}
+
+		// No vowel follows the last constriction. The residual pressure must not start another tone as the mouth opens.
+		bool endings(int who)
+		{
+			const int key[] = {50, 67, 72};
+			bool ok = true;
+			for (const auto &word : {syllable({"n"}, {"\xc9\x9b"}, {"t", "\xca\x81"}), syllable({"d"}, {"\xc9\x91\xcc\x83"}, {"s"})})
+			{
+				WordSinger singer(who, vocal::Words);
+				singer.sing(key[who], word);
+				singer.hear(0.55);
+				const double vowel = singer.level(0.35, 0.53), end = singer.now() + Utterance::after(word);
+				singer.leave();
+				singer.hear(0.45);
+				const double tail = singer.level(end + 0.025, end + 0.085);
+				const double drop = voicedLevel(singer, key[who], 0.40) - voicedLevel(singer, key[who], end + 0.025);
+				const double last = singer.level(end - 0.06, end);
+				std::printf("  %s final %s: vowel %.1f, end %.1f, after %.1f dB, harmonics down %.1f dB\n", PEOPLE[who], SpokenSounds::at(word.after[0].which).symbol, vowel, last, tail, drop);
+				ok &= vowel > -60.0 && last > vowel - 42.0 && drop > 22.0;
+			}
+			return ok;
+		}
+
 		bool nothingAllocated()
 		{
 			WordSinger singer(0, vocal::Words);
@@ -175,6 +217,7 @@ namespace grmtest
 		{
 			ok &= held(who);
 			ok &= said(who);
+			ok &= endings(who);
 		}
 		std::string told[3];
 		std::future<bool> all[3];

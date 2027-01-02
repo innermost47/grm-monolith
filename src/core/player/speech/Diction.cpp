@@ -78,6 +78,17 @@ namespace instrument
 		Line line{sound, msOf(sound.from), msOf(sound.to)};
 		if (count > 0)
 			lines[count - 1].to = std::min(lines[count - 1].to, line.from);
+		if (sound.sound >= 0)
+		{
+			const auto &s = SpokenSounds::at(sound.sound);
+			line.unvoiced = !s.vowel && !s.voiced;
+			if (s.breathes && count > 0 && lines[count - 1].to == line.from && lines[count - 1].sound.sound >= 0)
+			{
+				const auto &prior = lines[count - 1].sound;
+				const auto &before = SpokenSounds::at(prior.sound);
+				line.unvoiced |= !before.vowel && !before.voiced && (prior.puffed || s.gap >= 0.0);
+			}
+		}
 		lines[count++] = line;
 		stale = true;
 	}
@@ -373,7 +384,9 @@ namespace instrument
 			const bool closes = s.area == 0.0;
 			const double late = manner.release * VOICE_AFTER[s.with] - BY_ITSELF - 12.0;
 			const int from = lines[i].from + (s.voiced ? 0 : closes ? 4 : -10), to = lines[i].to + (s.voiced ? (lines[i].sound.puffed ? static_cast<int>(SIGHS) : 0) : static_cast<int>(closes ? (lines[i].sound.puffed ? std::max(PUFF, late) : late) : lines[i].sound.puffed ? PUFF : -18.0));
-			if (ms < from || ms >= to)
+			// The folds come together early for a following vowel. Without one, keep them apart as the lungs empty.
+			const bool finalBreath = lines[i].unvoiced && (i + 1 == count || (lines[i + 1].from > lines[i].to && ms < lines[i + 1].from));
+			if (ms < from || (ms >= to && !finalBreath))
 				continue;
 			double wanted = 0.0;
 			lines[i].gestures([&](int sound, double share)
@@ -383,9 +396,8 @@ namespace instrument
 			});
 			if (s.voiced && lines[i].sound.puffed && ms >= lines[i].to)
 				wanted = std::max(SIGH, glottis.modal);
-			if (s.breathes && i > 0 && lines[i - 1].sound.sound >= 0)
-				if (const auto &before = SpokenSounds::at(lines[i - 1].sound.sound); !before.vowel && !before.voiced && (lines[i - 1].sound.puffed || s.gap >= 0.0))
-					wanted = 1.0e-3;
+			if (s.voiced && lines[i].unvoiced)
+				wanted = 1.0e-3;
 			if (!s.voiced && closes && !lines[i].sound.puffed)
 				wanted *= std::min(1.0, (lines[i].to - lines[i].from) / IN_A_HURRY) * (BREATHLESS + (1.0 - BREATHLESS) * std::min(1.0, manner.release));
 			gap = who != 0 && (!s.voiced || s.gap > PLAIN_GAP) ? 0.72 * wanted : wanted;

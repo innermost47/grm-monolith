@@ -75,6 +75,38 @@ namespace grmtest
 			return ok & check(roll(0.0) == 0.0 && roll(0.5) == 0.0 && roll(0.75) > 0.0 && roll(0.75) < roll(1.0), "the tongue begins to roll beyond the middle");
 		}
 
+		bool unhurried()
+		{
+			auto network = std::make_unique<OrganNetwork>();
+			Diction mouth;
+			mouth.start(0, *network);
+			Utterance words;
+			const auto wait = [&](int ms) { while (ms-- > 0) mouth.next({}); };
+			const auto note = syllable({}, {"a"}, {"t", "\xca\x81"});
+			words.begin(mouth, note, Utterance::AT_ONCE);
+			wait(300);
+			const double left = words.finish(mouth);
+			wait(5);
+			words.begin(mouth, syllable({"m"}, {"i"}), 0.35);
+			wait(static_cast<int>(1000.0 * left) - 15);
+			const bool end = mouth.sound() == SpokenSounds::find("\xca\x81");
+			wait(260);
+			const bool begins = mouth.sound() == SpokenSounds::find("i");
+			mouth.start(0, *network);
+			words.reset();
+			words.begin(mouth, syllable({}, {"a"}, {"l"}), Utterance::AT_ONCE);
+			wait(50);
+			words.finish(mouth);
+			wait(25);
+			words.begin(mouth, syllable({}, {"i"}), Utterance::AT_ONCE);
+			wait(30);
+			const bool vowel = mouth.sound() == SpokenSounds::find("a");
+			wait(50);
+			const bool consonant = mouth.sound() == SpokenSounds::find("l");
+			wait(55);
+			return check(end && begins && vowel && consonant && mouth.sound() == SpokenSounds::find("i"), "a release keeps the whole ending when the next beat or key allows it");
+		}
+
 		// A vowel, a consonant, a vowel.
 		std::unique_ptr<BareMouth> crossed(int who, const char *consonant, const char *vowel, double push, const SpeechManner &manner = {}, double velum = 0.0)
 		{
@@ -149,6 +181,7 @@ namespace grmtest
 		ok &= check(struck.second > before.second + 2.0, "the belly throws the syllable " + number(struck.second - before.second) + " dB louder");
 		ok &= together();
 		ok &= pronunciation();
+		ok &= unhurried();
 		std::string told;
 		for (auto &one : slow)
 			told += one.get();

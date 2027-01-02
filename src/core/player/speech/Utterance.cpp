@@ -74,8 +74,8 @@ namespace instrument
 			return now;
 		if (!ending)
 			return std::min(latest, brief);
-		if (over <= now)
-			return now;
+		if (over <= latest)
+			return std::max(now, over); // the remaining sounds fit: leave them and the vowel before them their full time
 		shut = std::min(shut, brief);
 		const double owed = after(left);
 		over = owed > 0.0 ? close(mouth, shut, std::clamp((latest - shut) / owed, LEAST, 1.0)) : shut;
@@ -97,6 +97,8 @@ namespace instrument
 			mouth.end(since);
 			left = {};
 		}
+		else if (ending && over > now && over + sumOf(next.before) <= now + lead)
+			since = over; // a written note gives enough warning to finish even a long group
 		else
 			since = holding && !ending ? std::max(now, since + HELD * lengthOf(lastOf(left.before))) : settle(mouth, now);
 		const double owed = ending ? 0.0 : after(left), wanted = owed + sumOf(next.before);

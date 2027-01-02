@@ -42,6 +42,7 @@ namespace instrument
 			int from, to;
 			int first = -1, second = -1;
 			double mix = 0.0;
+			bool unvoiced = false; // includes a consonant carrying the breath of the preceding one
 			void shape(const SpeechManner &how);
 			template <typename F> void gestures(F take) const
 			{
