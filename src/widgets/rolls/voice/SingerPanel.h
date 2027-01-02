@@ -45,7 +45,7 @@ private:
 	UiContext &ui;
 	int module = -1;
 	juce::TextButton cords{"The cords beat"}, puffed{"Puffed"}, drawn{"Long"}, nose{"Nose"}, less{"Remove"};
-	ValueKnob stress;
+	ValueKnob stress, shape;
 	std::unique_ptr<MouthView> mouth;
 	std::unique_ptr<SoundChips> chips;
 	std::unique_ptr<ConsonantTable> consonants;

@@ -105,6 +105,22 @@ namespace
 		frames(*s.editor, 20);
 		check(roll->chosenNote() == std::optional<std::size_t>(1) && panel->place().part == SungSound::Part::Before, "a click on a sound chooses it, and its note");
 		preview(*s.editor, "voice-roll.png");
+		auto *shape = findVisible<juce::Slider>(*panel, [](const auto &dial) { return dial.getName() == "Shape"; });
+		if (shape == nullptr || !shape->isEnabled())
+			return check(false, "no pronunciation for s");
+		const auto centre = shape->getLocalBounds().toFloat().getCentre();
+		dragMouse(*shape, centre, centre.translated(0.0f, -55.0f));
+		frames(*s.editor);
+		const auto local = [&] { return s.phrase().notes[1].word.sounds.before[0].shape; };
+		check(local() > 0 && s.phrase().notes[1].word.sounds.vowels[0].shape == -1, "the s alone takes its own pronunciation");
+		preview(*s.editor, "voice-pronunciation.png");
+		s.undo();
+		check(local() == -1, "undo follows the voice again");
+		s.undo(true);
+		check(local() > 0, "redo restores just this s");
+		static_cast<juce::Component *>(shape)->mouseDoubleClick(mouse(*shape, centre, centre, juce::ModifierKeys::leftButtonModifier, 2, false));
+		frames(*s.editor);
+		check(local() == -1, "a double click follows the voice again");
 		auto *table = s.shown<ConsonantTable>();
 		auto *map = s.shown<VowelBoard>();
 		if (table == nullptr || map == nullptr)
@@ -166,6 +182,49 @@ namespace
 		loadInstrument(*s.processor, "Bansuri");
 		frames(*s.editor);
 		check(s.text() == text, "neither does a flute take them");
+	}
+
+	void vowels()
+	{
+		SongStudio s;
+		enterRoll(*s.editor, 0, "Voice roll");
+		press(*s.editor, "Whole height");
+		s.compose();
+		auto phrase = s.phrase();
+		phrase.spelling = Spelling::French;
+		const auto words = WordReader::line("du lait du lait", phrase.spelling);
+		for (std::size_t i = 0; i < words.size() && i < phrase.notes.size(); ++i)
+			phrase.notes[i].word = words[i];
+		s.write(phrase);
+		set(s.processor->getAPVTS(), "m1_voice_e_close", 100.0f);
+		flushChanges();
+		frames(*s.editor);
+		auto *line = s.shown<SyllableLine>();
+		auto *panel = s.shown<SingerPanel>();
+		if (!line || !panel)
+			return check(false, "no singer for the French phrase");
+		for (const auto &sound : line->sounds())
+			if (sound.note == 1 && sound.part == SungSound::Part::Vowel)
+			{
+				SongStudio::clickMouse(*line, line->boundsOf(sound).getCentre(), 1);
+				break;
+			}
+		frames(*s.editor);
+		auto *shape = findVisible<juce::Slider>(*panel, [](const auto &dial) { return dial.getName() == "Shape"; });
+		if (!shape || !shape->isEnabled())
+			return check(false, "no vowel to open");
+		shape->setValue(0.0, juce::sendNotificationSync);
+		frames(*s.editor);
+		preview(*s.editor, "voice-lait.png");
+		juce::MemoryBlock saved;
+		s.processor->getStateInformation(saved);
+		SongStudio back;
+		back.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+		frames(*back.editor);
+		const auto opened = back.phrase();
+		check(back.text() == "du lait du lait" && opened.notes.size() >= 4 && opened.notes[1].word.sounds.vowels[0].shape == 0
+			&& opened.notes[3].word.sounds.vowels[0].shape == -1 && back.processor->getAPVTS().getRawParameterValue("m1_voice_e_close")->load() == 100.0f,
+			"reopening keeps the first lait open and lets the second follow the singer");
 	}
 
 	void fits()
@@ -287,6 +346,7 @@ int main()
 	juce::AudioProcessor::setTypeOfNextNewPlugin(juce::AudioProcessor::wrapperType_Standalone);
 	typed();
 	edited();
+	vowels();
 	fits();
 	sized("Voice roll");
 	sized("Piano roll");

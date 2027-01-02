@@ -41,7 +41,7 @@ namespace instrument
 			for (int i = first; i < Syllable::MOST && group[i].which >= 0; ++i)
 			{
 				const double until = at + share * (i == first ? opening : 1.0) * Utterance::lengthOf(group[i]);
-				mouth.say({group[i].which, at, until, group[i].puffed, group[i].placed, group[i].spot});
+				mouth.say({group[i].which, at, until, group[i].puffed, group[i].placed, group[i].spot, group[i].shape});
 				at = until;
 			}
 			return at;
@@ -116,14 +116,14 @@ namespace instrument
 		opened = at;
 		const bool vowel = next.vowels[0].which >= 0;
 		if (vowel || next.before[0].which < 0)
-			mouth.say({vowel ? next.vowels[0].which : Diction::MOUTH_ITSELF, at, Diction::UNKNOWN, false, next.vowels[0].placed, next.vowels[0].spot});
+			mouth.say({vowel ? next.vowels[0].which : Diction::MOUTH_ITSELF, at, Diction::UNKNOWN, false, next.vowels[0].placed, next.vowels[0].spot, next.vowels[0].shape});
 		holding = !vowel && next.before[0].which >= 0;
 		if (holding) // a consonant alone is held, and a mouth that is shut stays so
 		{
 			const auto &sound = lastOf(next.before);
 			since = at - share * lengthOf(sound);
 			mouth.end(since);
-			mouth.say({sound.which, since, Diction::UNKNOWN, sound.puffed});
+			mouth.say({sound.which, since, Diction::UNKNOWN, sound.puffed, false, {}, sound.shape});
 		}
 		left = next;
 		puff = 0.0;
@@ -158,7 +158,7 @@ namespace instrument
 		const double until = std::max(mouth.now(), since + HELD * lengthOf(sound));
 		const bool voiced = SpokenSounds::at(sound.which).voiced;
 		mouth.end(since);
-		mouth.say({sound.which, since, until, sound.puffed || !voiced});
+		mouth.say({sound.which, since, until, sound.puffed || !voiced, false, {}, sound.shape});
 		shut = until;
 		over = until + (voiced ? 0.0 : 2.0 * GOES * breathes);
 		return over - mouth.now();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #pragma once
+#include "models/speech/Pronunciation.hpp"
 
 namespace instrument
 {
@@ -24,5 +25,6 @@ namespace instrument
 		double attack = 0.4;	   // 0 to 1, how hard the belly loads the breath behind a shut mouth, or before a bare vowel, and lets it go at once
 		double ready = 0.7;		   // 0 to 1, how much of its first consonant a mouth has made already when it is asked to speak after a silence
 		double seal = 1.0;		   // 0 to 1, how firmly the soft palate shuts the nose behind a consonant that needs its pressure
+		PronunciationSettings pronunciation{}; // each from the written sound (0) to its variant (1)
 	};
 }

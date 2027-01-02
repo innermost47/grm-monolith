@@ -10,6 +10,8 @@ namespace instrument
 	{
 	public:
 		static int count();
+		static int path(int sound); // index in PRONUNCIATIONS, or -1
+		static int variant(int path, bool middle);
 		static const SpokenSound &at(int sound);
 		static int find(const char *symbol); // one sign of the phonetic alphabet, or -1. Signs are what a session keeps, never a number
 	};

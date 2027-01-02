@@ -137,6 +137,8 @@ namespace instrument
 				share(vocal::ENDINGS_ID, plain.endings), share(vocal::TEETH_ID, plain.teeth), share(vocal::TREMBLE_ID, plain.tremble), share(vocal::WEIGHT_ID, plain.weight),
 				share(vocal::ROOM_ID, plain.room), share(vocal::BLEND_ID, plain.blend), share(vocal::QUICK_ID, plain.quick), share(vocal::TIP_ID, plain.tip), share(vocal::GROOVE_ID, plain.groove), share(vocal::MURMUR_ID, plain.murmur),
 				share(vocal::STRIKE_ID, plain.attack), share(vocal::READY_ID, plain.ready), share(vocal::SEAL_ID, plain.seal)};
+			for (std::size_t k = 0; k < std::size(PRONUNCIATIONS); ++k)
+				m.vocal.manner.pronunciation[k] = share(PRONUNCIATIONS[k].id, plain.pronunciation[k]);
 			const VoiceFlesh person;
 			m.vocal.flesh = {share(vocal::LARYNX_ID, person.larynx), share(vocal::THROAT_WIDTH_ID, person.throat), share(vocal::SOFTNESS_ID, person.softness), share(vocal::CHEST_ID, person.chest),
 				1 + static_cast<int>(std::lround(s.get(p + vocal::PAIRS_ID, 0.0f))), s.get(p + vocal::SPREAD_ID, static_cast<float>(1200.0 * person.spread)) / 1200.0,

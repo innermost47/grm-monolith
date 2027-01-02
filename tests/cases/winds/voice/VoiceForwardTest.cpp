@@ -26,12 +26,14 @@ namespace grmtest
 		}
 
 		// How long each beat of a consonant that is held lasts, ms: from the ear, 3 dB up and down.
-		std::vector<double> beats(int who, const char *consonant)
+		std::vector<double> beats(int who, const char *consonant, int shape = -1)
 		{
 			constexpr int NOTES[] = {50, 62, 67};
 			constexpr double DEEP = 3.0, WIDE = 0.010, STEP = 0.001; // dB, s, s
 			WordSinger singer(who, vocal::Words);
-			singer.sing(NOTES[who], syllable({consonant}, {}));
+			auto held = syllable({consonant}, {});
+			held.before[0].shape = static_cast<std::int8_t>(shape);
+			singer.sing(NOTES[who], held);
 			singer.hear(1.1);
 			std::vector<double> found;
 			double low = 1e9, high = -1e9, last = -1.0;
@@ -74,6 +76,12 @@ namespace grmtest
 					std::printf("  %s, %s: %zu beats in 0.7 s, %.0f a second, as far as %.0f ms from one another\n", WHO[who], NAMES[i], times.size(), 1000.0 / std::max(1.0, mean), far);
 					ok &= expect(times.size() >= 9 && mean > 25.0 && mean < 55.0, "the breath alone makes it beat, as often as people's (18 to 40 a second)") & expect(far > 1.0, "never twice the same");
 				}
+			for (int who = 0; who < SINGER_COUNT; ++who)
+			{
+				const auto plain = beats(who, "\xca\x81"), rolled = beats(who, "\xca\x81", 100);
+				std::printf("  %s, held French r: %zu beats, %zu at full roll\n", WHO[who], plain.size(), rolled.size());
+				ok &= expect(plain.size() < 5 && rolled.size() >= 9, "a held French r has no regular trill until the tongue roll is chosen");
+			}
 			return ok & expect(beats(1, "l").empty(), "an l does not");
 		}
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "core/modules/ModuleControls.h"
+#include "models/speech/Pronunciation.hpp"
 #include "core/bodies/BodyConstants.hpp"
 #include "core/strings/bridge/StringBridgeConstants.hpp"
 #include "core/winds/BreathKnobs.hpp"
@@ -162,7 +163,10 @@ namespace instrument
 			v.heard = e == ExciterVoice && (suffix == vocal::FADE_ID || context.voiceStyle != vocal::Legacy) && (suffix != vocal::RING_ID || vocal);
 			return v;
 		}
-		if (suffix == vocal::FEELING_ID || suffix == vocal::PHRASING_ID || suffix == vocal::SLIDE_ID || suffix == vocal::SCOOP_ID || suffix == vocal::VIBRATO_ID
+		const bool pronunciation = suffix.compare(0, 6, "voice_") == 0 && std::any_of(std::begin(PRONUNCIATIONS), std::end(PRONUNCIATIONS), [&](const auto &path) { return suffix == path.id; });
+		if (pronunciation)
+			v.meaning = "mouth";
+		if (pronunciation || suffix == vocal::FEELING_ID || suffix == vocal::PHRASING_ID || suffix == vocal::SLIDE_ID || suffix == vocal::SCOOP_ID || suffix == vocal::VIBRATO_ID
 			|| suffix == vocal::ARTICULATION_ID || suffix == vocal::PUSH_ID || suffix == vocal::RELEASED_ID || suffix == vocal::SIDES_ID || suffix == vocal::ENDINGS_ID || suffix == vocal::TEETH_ID || suffix == vocal::TREMBLE_ID || suffix == vocal::WEIGHT_ID
 			|| suffix == vocal::ROOM_ID || suffix == vocal::BLEND_ID || suffix == vocal::QUICK_ID || suffix == vocal::TIP_ID || suffix == vocal::GROOVE_ID || suffix == vocal::MURMUR_ID || suffix == vocal::STRIKE_ID || suffix == vocal::READY_ID || suffix == vocal::SEAL_ID
 			|| suffix == vocal::PAIRS_ID || suffix == vocal::LARYNX_ID || suffix == vocal::THROAT_WIDTH_ID || suffix == vocal::SOFTNESS_ID || suffix == vocal::CHEST_ID || suffix == vocal::SPREAD_ID || suffix == vocal::DENSITY_ID || suffix == vocal::DAMPING_ID || suffix == vocal::HARDNESS_ID)

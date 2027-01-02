@@ -47,5 +47,6 @@ namespace instrument
 		bool puffed = false; // it lets go with a breath
 		bool placed = false; // a vowel, there on the map
 		VowelSpot spot;
+		int shape = -1; // the choice for just this occurrence
 	};
 }

@@ -53,6 +53,9 @@ namespace grmtest
 			all.before[0] = {static_cast<std::int8_t>(SpokenSounds::find("p")), true};
 			all.vowels[0] = {static_cast<std::int8_t>(SpokenSounds::find("a")), false, true, true, {12, 200}};
 			all.after[0] = {static_cast<std::int8_t>(SpokenSounds::find("n"))};
+			all.after[0].shape = 100;
+			const auto two = SyllableSigns::read("s:0|a:49|");
+			ok &= check(two.before[0].shape == 0 && two.vowels[0].shape == 49 && SyllableSigns::write(two) == "s:0|a:49|" && SyllableSigns::read("s|a|").before[0].shape == -1, "an explicit zero differs from following the voice, and old signs still follow it");
 			ok &= check(SyllableSigns::read(SyllableSigns::write(all)) == all && SyllableSigns::read("?|\xe2\x99\xa5 zz|") == Syllable{}, "a syllable is kept by its signs, and what is not one is left out");
 			int lost = 0;
 			for (int s = 0; s < SpokenSounds::count(); ++s)

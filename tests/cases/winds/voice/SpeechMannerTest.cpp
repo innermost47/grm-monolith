@@ -24,6 +24,57 @@ namespace grmtest
 		}
 		std::string number(double x) { return std::to_string(static_cast<int>(std::lround(x))); }
 
+		MouthOrder held(const char *sign, double amount, int local = -1)
+		{
+			auto network = std::make_unique<OrganNetwork>();
+			Diction mouth;
+			mouth.start(0, *network);
+			SpeechManner how;
+			const int sound = SpokenSounds::find(sign), path = SpokenSounds::path(sound);
+			if (path >= 0)
+				how.pronunciation[static_cast<std::size_t>(path)] = amount;
+			mouth.speaks(how);
+			mouth.say({sound, 0.0, Diction::UNKNOWN, false, false, {}, local});
+			for (int ms = 0; ms < 200; ++ms)
+				mouth.next({});
+			return mouth.next({});
+		}
+
+		bool pronunciation()
+		{
+			bool valid = true;
+			for (std::size_t i = 0; i < std::size(PRONUNCIATIONS); ++i)
+			{
+				const auto &p = PRONUNCIATIONS[i];
+				valid &= SpokenSounds::path(SpokenSounds::find(p.from)) == static_cast<int>(i) && SpokenSounds::variant(static_cast<int>(i), false) >= 0
+					&& (!p.via || SpokenSounds::variant(static_cast<int>(i), true) >= 0);
+			}
+			if (!check(valid, "each pronunciation joins existing gestures"))
+				return false;
+			const auto jaw = [](double amount, int local = -1) { return held("\xc9\x9b", amount, local).organs.jaw; };
+			const double open = jaw(0.0), middle = jaw(0.5), closed = jaw(1.0);
+			bool ok = check(open > middle && middle > closed && std::abs(closed - held("e", 0.0).organs.jaw) < 1e-6, "lait closes continuously to the vowel of les");
+			ok &= check(jaw(1.0, 0) == open && jaw(0.0, 100) == closed && jaw(0.0, 50) == middle, "a note can keep its own vowel at either end or in between");
+			auto network = std::make_unique<OrganNetwork>();
+			Diction mouth;
+			mouth.start(0, *network);
+			const int vowel = SpokenSounds::find("\xc9\x9b");
+			mouth.say({vowel, 0.0, Diction::UNKNOWN});
+			SpeechManner how;
+			const auto move = [&](double value)
+			{
+				how.pronunciation[static_cast<std::size_t>(SpokenSounds::path(vowel))] = value;
+				mouth.speaks(how);
+				for (int ms = 0; ms < 300; ++ms)
+					mouth.next({});
+				return mouth.next({}).organs.jaw;
+			};
+			const double start = move(0.0), turned = move(1.0), back = move(0.0);
+			ok &= check(turned < start && back > turned && mouth.sound() == vowel, "a held vowel closes and opens again without a new note");
+			const auto roll = [](double amount) { return held("\xca\x81", amount).flutter.near; };
+			return ok & check(roll(0.0) == 0.0 && roll(0.5) == 0.0 && roll(0.75) > 0.0 && roll(0.75) < roll(1.0), "the tongue begins to roll beyond the middle");
+		}
+
 		// A vowel, a consonant, a vowel.
 		std::unique_ptr<BareMouth> crossed(int who, const char *consonant, const char *vowel, double push, const SpeechManner &manner = {}, double velum = 0.0)
 		{
@@ -97,6 +148,7 @@ namespace grmtest
 		ok &= check(ready.first < before.first - 20.0, "a ready mouth is heard after " + number(ready.first) + " ms, not " + number(before.first));
 		ok &= check(struck.second > before.second + 2.0, "the belly throws the syllable " + number(struck.second - before.second) + " dB louder");
 		ok &= together();
+		ok &= pronunciation();
 		std::string told;
 		for (auto &one : slow)
 			told += one.get();

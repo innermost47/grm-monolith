@@ -36,15 +36,29 @@ namespace instrument
 			double first = 0.0, now = 0.0;
 			double next(double goal, double milliseconds);
 		};
-		struct Line { SoundOnTime sound; int from, to; };
+		struct Line
+		{
+			SoundOnTime sound;
+			int from, to;
+			int first = -1, second = -1;
+			double mix = 0.0;
+			void shape(const SpeechManner &how);
+			template <typename F> void gestures(F take) const
+			{
+				if (mix < 1.0)
+					take(first, 1.0 - mix);
+				if (mix > 0.0)
+					take(second, mix);
+			}
+		};
 		void plan();
 		int startOf(int line) const; // ms, when its stroke sets out: in a cluster, during the one before
-		void claimBody(const Line &line);
-		void claimStroke(int line, int with);
+		void claimBody(const Line &line, int sound, double share);
+		void claimStroke(int line, int with, int sound, double share);
 		double gapAt(int ms, const GlottisNow &glottis) const;
 		const Line *lineAt(int ms) const;
 		const SpokenSound *consonantAt(int ms) const;
-		const SpokenSound *beating(int with) const; // the sound now near whose shutter the breath beats
+		const SpokenSound *beating(int with, double &roll) const; // the sound now near whose shutter the breath beats
 
 		int who = 0, count = 0, clock = 0, planned = 0, plannedFrom = 0;
 		bool fresh = true, stale = true;

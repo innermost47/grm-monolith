@@ -7,6 +7,7 @@
 #include "core/player/speech/VowelMap.h"
 #include "core/player/speech/WordReader.h"
 #include "models/window/ui.hpp"
+#include "models/speech/Pronunciation.hpp"
 
 using instrument::MouthTable;
 using instrument::SpokenSounds;
@@ -21,7 +22,8 @@ namespace
 	constexpr double LEANS = 0.01; // the least a stress moves
 }
 
-SingerPanel::SingerPanel(UiContext &context) : ui(context), stress("Stress", {0.0, 1.0, LEANS}, 0.0, [](double v) { return juce::String(juce::roundToInt(100.0 * v)) + " %"; })
+SingerPanel::SingerPanel(UiContext &context) : ui(context), stress("Stress", {0.0, 1.0, LEANS}, 0.0, [](double v) { return juce::String(juce::roundToInt(100.0 * v)) + " %"; }),
+	shape("Shape", {-1.0, 100.0, 1.0}, -1.0, [](double value) { return value < 0.0 ? juce::String("Voice") : juce::String(juce::roundToInt(value)) + "%"; })
 {
 	setName("Singer");
 	const auto &p = ui::palette();
@@ -54,6 +56,7 @@ SingerPanel::SingerPanel(UiContext &context) : ui(context), stress("Stress", {0.
 				{
 					s->which = static_cast<std::int8_t>(table.vowel(key, s->which == table.vowel(key, false)));
 					s->placed = false;
+					s->shape = -1;
 				}
 		});
 	};
@@ -63,6 +66,13 @@ SingerPanel::SingerPanel(UiContext &context) : ui(context), stress("Stress", {0.
 	stress.onTurn = [this](double v) { change([v](SungWord &w) { w.stress = static_cast<float>(v); }, false); };
 	stress.onRelease = [this] { change([](SungWord &) {}); };
 	addAndMakeVisible(stress);
+	shape.onTurn = [this](double v)
+	{
+		change([this, v](SungWord &w) { if (auto *s = sound(w)) s->shape = static_cast<std::int8_t>(juce::roundToInt(v)); }, !pulling);
+	};
+	shape.onGrab = [this] { pulling = true; };
+	shape.onRelease = [this] { change([](SungWord &) {}); };
+	addAndMakeVisible(shape);
 }
 
 void SingerPanel::setModule(int wanted)
@@ -114,7 +124,7 @@ void SingerPanel::choosePlace(Place place)
 Syllable::Sound *SingerPanel::sound(SungWord &w) const
 {
 	auto &group = SoundChips::group(w.sounds, chosen.part);
-	return chosen.index < Syllable::MOST ? &group[static_cast<std::size_t>(chosen.index)] : nullptr;
+	return chosen.index >= 0 && chosen.index < Syllable::MOST ? &group[static_cast<std::size_t>(chosen.index)] : nullptr;
 }
 
 void SingerPanel::change(const std::function<void(SungWord &)> &how, bool done)
@@ -156,6 +166,7 @@ void SingerPanel::setVowel(instrument::VowelSpot at, bool done)
 		{
 			s->which = static_cast<std::int8_t>(VowelMap::nearest(at));
 			s->spot = at;
+			s->shape = -1;
 			s->placed = !(VowelMap::spotOf(s->which) == at);
 			s->puffed = false;
 		}
@@ -200,6 +211,11 @@ void SingerPanel::refresh()
 	puffed.setToggleState(puffs, juce::dontSendNotification);
 	drawn.setToggleState(longs, juce::dontSendNotification);
 	nose.setToggleState(key != MouthTable::NONE && which == table.vowel(key, true), juce::dontSendNotification);
+	const int path = SpokenSounds::path(which);
+	const auto *selected = there ? sound(*own) : nullptr;
+	shape.setEnabled(selected && free && path >= 0 && !selected->placed);
+	shape.show(selected ? selected->shape : -1);
+	shape.setHelp(path < 0 ? "This sound has no alternate gesture." : juce::String(instrument::PRONUNCIATIONS[path].help) + " Double-click to follow the voice.");
 	stress.show(now != nullptr ? now->stress : 0.0);
 	stress.setEnabled(own.has_value() && !live && !locked);
 	consonants->setEnabled(own.has_value() && !live && !locked);
@@ -258,6 +274,7 @@ void SingerPanel::resized()
 	area.removeFromTop(GAP);
 	auto syllable = area.removeFromTop(WORD + CHIPS);
 	stress.setBounds(syllable.removeFromRight(KNOB));
+	shape.setBounds(syllable.removeFromRight(KNOB));
 	word = syllable.removeFromTop(WORD);
 	chips->setBounds(syllable.withTrimmedRight(GAP).reduced(0, 1));
 	area.removeFromTop(GAP);
@@ -290,6 +307,6 @@ void SingerPanel::paint(juce::Graphics &g)
 	g.setColour(juce::Colour(wordless ? p.mediumGrey : p.warmWhite));
 	if (wordless)
 		g.setFont(juce::FontOptions(ui::Typography{}.regular));
-	g.drawText(now == nullptr ? juce::String(live ? "" : "Choose a note to see its sounds") : now->holds ? juce::String("The vowel goes on") : now->none() ? juce::String("No word: the vowel of the mouth") : juce::String::fromUTF8(now->text.c_str()) + (now->joins ? " -" : ""),
+	g.drawText(now == nullptr ? juce::String(live ? "" : "Choose a note") : now->holds ? juce::String("The vowel goes on") : now->none() ? juce::String("Mouth vowel") : juce::String::fromUTF8(now->text.c_str()) + (now->joins ? " -" : ""),
 		word, juce::Justification::centredLeft, true);
 }

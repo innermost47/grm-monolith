@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Anthony Charretier
 // The words of a song as a page, in the real window: read, clicked, written, pasted, corrected line by line, and followed while it plays.
 #include "core/player/speech/WordReader.h"
+#include "models/speech/Pronunciation.hpp"
 #include "widgets/knobs/Segments.h"
 #include "support/stage/SongStudio.hpp"
 #include "support/stage/VirtualKeyboard.hpp"
@@ -432,6 +433,28 @@ namespace
 		flushChanges();
 		frames(*s.editor);
 		check(!ties->isEnabled() && !words->isEnabled(), "and a mouth comes first");
+
+		check(turnTo(*s.editor, "Words"), "the voice has a Words page");
+		frames(*s.editor);
+		bool reachable = true;
+		for (const auto &path : PRONUNCIATIONS)
+		{
+			auto *knob = reach<ParamKnob>(*s.editor, "m1_" + juce::String(path.id));
+			reachable &= knob != nullptr && knob->isEnabled();
+		}
+		check(reachable, "each pronunciation can be reached in Focus");
+		auto &state = s.processor->getAPVTS();
+		const juce::String close = "m1_voice_e_close";
+		set(state, close, 85.0f);
+		flushChanges();
+		frames(*s.editor);
+		preview(*s.editor, "pronunciation.png");
+		juce::MemoryBlock saved;
+		s.processor->getStateInformation(saved);
+		set(state, close, 0.0f);
+		s.processor->setStateInformation(saved.getData(), static_cast<int>(saved.getSize()));
+		flushChanges();
+		check(std::abs(state.getRawParameterValue(close)->load() - 85.0f) < 0.01f, "the singer keeps Close E when the project reopens");
 	}
 
 	void followed()

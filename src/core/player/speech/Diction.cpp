@@ -103,18 +103,47 @@ namespace instrument
 
 	void Diction::speaks(const SpeechManner &how)
 	{
-		stale = stale || how.articulation != manner.articulation || how.blend != manner.blend || how.quick != manner.quick || how.tip != manner.tip || how.groove != manner.groove;
+		stale = stale || how.articulation != manner.articulation || how.blend != manner.blend || how.quick != manner.quick || how.tip != manner.tip || how.groove != manner.groove || how.pronunciation != manner.pronunciation;
 		manner = how;
 	}
 
-	const SpokenSound *Diction::beating(int with) const
+	// Weigh the gestures before solving for the organs. A vowel placed on the map is already a gesture of its own.
+	void Diction::Line::shape(const SpeechManner &how)
+	{
+		first = sound.sound;
+		mix = 0.0;
+		const int path = SpokenSounds::path(first);
+		if (path < 0 || sound.placed)
+			return;
+		mix = sound.shape >= 0 ? 0.01 * sound.shape : how.pronunciation[static_cast<std::size_t>(path)];
+		mix = std::clamp(mix, 0.0, 1.0);
+		second = SpokenSounds::variant(path, false);
+		if (const int middle = SpokenSounds::variant(path, true); middle >= 0)
+		{
+			if (mix < 0.5)
+				second = middle;
+			else
+				first = middle;
+			mix = mix < 0.5 ? 2.0 * mix : 2.0 * mix - 1.0;
+		}
+	}
+
+	const SpokenSound *Diction::beating(int with, double &roll) const
 	{
 		constexpr int AROUND = 60; // ms: it is still on its way there, or back
+		const SpokenSound *found = nullptr;
 		for (int i = 0; i < count; ++i)
-			if (const int sound = lines[i].sound.sound; sound >= 0 && lines[i].from - AROUND <= clock && clock < lines[i].to + AROUND)
-				if (const auto &s = SpokenSounds::at(sound); s.beats > 0.0 && s.with == with)
-					return &s;
-		return nullptr;
+			if (lines[i].sound.sound >= 0 && lines[i].from - AROUND <= clock && clock < lines[i].to + AROUND)
+				lines[i].gestures([&](int sound, double share)
+				{
+					const auto &s = SpokenSounds::at(sound);
+					if (s.beats > 0.0 && s.with == with && share > roll)
+					{
+						found = &s;
+						roll = share;
+					}
+				});
+		return found;
 	}
 
 	const Diction::Line *Diction::lineAt(int ms) const
@@ -134,34 +163,34 @@ namespace instrument
 	}
 
 	// What a sound asks of the jaw, the tongue, the lips and the larynx.
-	void Diction::claimBody(const Line &line)
+	void Diction::claimBody(const Line &line, int sound, double share)
 	{
 		const int a = line.from - plannedFrom, b = line.to - plannedFrom;
 		const double lasts = std::min<double>(line.to - line.from, line.to >= msOf(UNKNOWN) ? LONG : 1e9);
 		const int third = static_cast<int>(lasts) / 3, thirds[] = {a, a + third, line.to >= msOf(UNKNOWN) ? b : a + 2 * static_cast<int>(lasts) / 3, b};
-		if (line.sound.sound >= 0 && !SpokenSounds::at(line.sound.sound).vowel)
+		if (sound >= 0 && !SpokenSounds::at(sound).vowel)
 		{
-			const auto &s = SpokenSounds::at(line.sound.sound);
+			const auto &s = SpokenSounds::at(sound);
 			constexpr double GROWS[] = {0.5, 1.0, 0.6};
 			for (int q = 0; q < SpokenSound::ORGANS; ++q)
 				if (s.taught[q].strength > 0.0)
 					for (int k = 0; k < 3; ++k)
-						network->claim(thirds[k], thirds[k + 1], q, s.taught[q].place, s.taught[q].strength * GROWS[k] * ((q == 1 || q == 2) && !s.teeth ? 1.0 - manner.blend : 1.0));
+						network->claim(thirds[k], thirds[k + 1], q, s.taught[q].place, share * s.taught[q].strength * GROWS[k] * ((q == 1 || q == 2) && !s.teeth ? 1.0 - manner.blend : 1.0));
 			if (s.teeth) // no other sound asks so much of a jaw (Mooshammer 2007)
-				network->claim(a - 10, b + 5, 0, s.held[0].place, s.held[0].strength);
+				network->claim(a - 10, b + 5, 0, s.held[0].place, share * s.held[0].strength);
 			else
-				network->claim(a + static_cast<int>(0.15 * lasts), b - static_cast<int>(std::ceil(0.1 * lasts)), 0, s.held[0].place, s.held[0].strength);
+				network->claim(a + static_cast<int>(0.15 * lasts), b - static_cast<int>(std::ceil(0.1 * lasts)), 0, s.held[0].place, share * s.held[0].strength);
 			for (int q = 1; q <= SpokenSound::ORGANS; ++q)
-				network->claim(a, b, q, s.held[q].place, s.held[q].strength);
+				network->claim(a, b, q, s.held[q].place, share * s.held[q].strength);
 			return;
 		}
-		const bool itself = line.sound.sound == MOUTH_ITSELF;
-		if (line.sound.sound < 0 && !itself)
+		const bool itself = sound == MOUTH_ITSELF;
+		if (sound < 0 && !itself)
 			return;
 		double goal[] = {knobs.jaw, knobs.tongue, knobs.height, knobs.lips, knobs.larynx}, firm[] = {0.8, 0.8, 0.8, 0.8}, past[4] = {};
 		if (!itself)
 		{
-			const auto &s = SpokenSounds::at(line.sound.sound);
+			const auto &s = SpokenSounds::at(sound);
 			double there[SpokenSound::ORGANS + 1];
 			std::copy(s.stands[who], s.stands[who] + SpokenSound::ORGANS + 1, there);
 			if (line.sound.placed)
@@ -180,12 +209,12 @@ namespace instrument
 		constexpr double GROWS[] = {0.45, 1.0, 0.4};
 		for (int q = 0; q < SpokenSound::ORGANS; ++q)
 			for (int k = 0; k < 3; ++k)
-				network->claim(thirds[k], thirds[k + 1], q, std::clamp(goal[q] + past[q], 0.02, 1.05), firm[q] * GROWS[k]);
+				network->claim(thirds[k], thirds[k + 1], q, std::clamp(goal[q] + past[q], 0.02, 1.05), share * firm[q] * GROWS[k]);
 		const int edge = std::min(static_cast<int>(0.22 * lasts), 45), from = a + edge, to = b - edge;
-		network->claim(from, to, 4, goal[4], 0.6);
+		network->claim(from, to, 4, goal[4], share * 0.6);
 		constexpr double RIDES = 3.0 / 2.4, LEANS = -0.45; // the lips ride on the jaw: together they make the opening. So does the tongue: a high jaw asks less of it
-		network->relate(from, to, 3, 0, RIDES, goal[0] * RIDES + goal[3], 0.9);
-		network->relate(from, to, 2, 0, LEANS, goal[2] + LEANS * goal[0], 0.9);
+		network->relate(from, to, 3, 0, RIDES, goal[0] * RIDES + goal[3], share * 0.9);
+		network->relate(from, to, 2, 0, LEANS, goal[2] + LEANS * goal[0], share * 0.9);
 	}
 
 	const SpokenSound *Diction::consonantAt(int ms) const
@@ -205,22 +234,22 @@ namespace instrument
 		return slides && !before.vowel && before.with != s.with ? line.from - static_cast<int>(OVERLAP * (line.from - lines[i - 1].from)) : line.from;
 	}
 
-	void Diction::claimStroke(int which, int with)
+	void Diction::claimStroke(int which, int with, int sound, double share)
 	{
 		const auto &line = lines[which];
-		if (line.sound.sound < 0 || SpokenSounds::at(line.sound.sound).vowel)
+		if (sound < 0 || SpokenSounds::at(sound).vowel)
 			return;
-		const auto &s = SpokenSounds::at(line.sound.sound);
+		const auto &s = SpokenSounds::at(sound);
 		const int a = startOf(which) - plannedFrom, b = line.to - plannedFrom, lasts = line.to - line.from;
 		const bool closes = s.area == 0.0;
 		if (s.with == with)
 		{
 			// The tongue aims past the palate and arrives at full speed; it is let go a little before the sound is over.
 			const int burst = closes && !s.voiced ? std::min(22, lasts / 4) : closes && !s.nose ? std::min(8, lasts / 6) : 0;
-			network->claim(a, b - burst, 0, closes && s.beats == 0.0 ? 1.55 : 1.0, closes ? 1.0 : s.obstacle > 1.6 ? 1.6 : 0.7);
+			network->claim(a, b - burst, 0, closes && s.beats == 0.0 ? 1.55 : 1.0, share * (closes ? 1.0 : s.obstacle > 1.6 ? 1.6 : 0.7));
 		}
 		if (with == ShutRoot && s.second[2] > 0.0)
-			network->claim(a, b, 0, 1.0, 0.5);
+			network->claim(a, b, 0, 1.0, share * 0.5);
 	}
 
 	void Diction::plan()
@@ -248,7 +277,10 @@ namespace instrument
 		for (int q = 0; q < 5; ++q)
 			network->claim(0, LENGTH, q, RESTS[q], REST);
 		for (int i = 0; i < count; ++i)
-			claimBody(lines[i]);
+		{
+			lines[i].shape(manner);
+			lines[i].gestures([&](int sound, double share) { claimBody(lines[i], sound, share); });
+		}
 		network->settle();
 		for (int q = 0; q < 5; ++q)
 			for (int i = 0; i < HOP; ++i)
@@ -283,8 +315,13 @@ namespace instrument
 			{
 				if (line.sound.sound < 0 || SpokenSounds::at(line.sound.sound).vowel)
 					return false;
-				const auto &s = SpokenSounds::at(line.sound.sound);
-				return (s.with == with || (with == ShutRoot && s.second[2] > 0.0)) && startOf(static_cast<int>(&line - lines)) - AROUND < clock + LENGTH && line.to + AROUND > clock;
+				bool moves = false;
+				line.gestures([&](int sound, double)
+				{
+					const auto &s = SpokenSounds::at(sound);
+					moves |= s.with == with || (with == ShutRoot && s.second[2] > 0.0);
+				});
+				return moves && startOf(static_cast<int>(&line - lines)) - AROUND < clock + LENGTH && line.to + AROUND > clock;
 			};
 			const bool wanted = std::any_of(lines, lines + count, asks), was = busy[with];
 			busy[with] = wanted || (was && shut[with].past.last > 0.0);
@@ -300,20 +337,23 @@ namespace instrument
 			alone(shut[with], weights[with], fresh, AWAY, AWAY_HOLD, [&]
 			{
 				for (int i = 0; i < count; ++i)
-					claimStroke(i, with);
+					lines[i].gestures([&](int sound, double share) { claimStroke(i, with, sound, share); });
 			});
 			for (int p = 0; p < 4; ++p)
 				alone(shape[with][p], SHAPING[0], fresh || !was, SHAPES[with][p], SHAPE_HOLD, [&]
 				{
 					for (int i = 0; i < count; ++i)
 						if (asks(lines[i]))
-						{
-							const auto &s = SpokenSounds::at(lines[i].sound.sound);
-							const bool hisses = with == ShutTip && s.area > 0.0 && s.obstacle > 1.6;
-							const double left = (who == 0 ? 1.0 : 0.8) * (hisses ? std::exp2(GROOVES * (1.0 - 2.0 * manner.groove)) : 1.0);
-							const double main[] = {s.place - (hisses ? TIP_WAY * (2.0 * manner.tip - 1.0) : 0.0), s.behind, s.ahead, widthOf(s.area * left)}, root[] = {s.second[0], s.second[1], s.second[1], widthOf(s.second[2])};
-							network->claim(startOf(i) - AROUND - plannedFrom, lines[i].to + AROUND - plannedFrom, 0, (s.with == with ? main : root)[p], 1.0);
-						}
+							lines[i].gestures([&](int sound, double share)
+							{
+								const auto &s = SpokenSounds::at(sound);
+								if (s.with != with && !(with == ShutRoot && s.second[2] > 0.0))
+									return;
+								const bool hisses = with == ShutTip && s.area > 0.0 && s.obstacle > 1.6;
+								const double left = (who == 0 ? 1.0 : 0.8) * (hisses ? std::exp2(GROOVES * (1.0 - 2.0 * manner.groove)) : 1.0);
+								const double main[] = {s.place - (hisses ? TIP_WAY * (2.0 * manner.tip - 1.0) : 0.0), s.behind, s.ahead, widthOf(s.area * left)}, root[] = {s.second[0], s.second[1], s.second[1], widthOf(s.second[2])};
+								network->claim(startOf(i) - AROUND - plannedFrom, lines[i].to + AROUND - plannedFrom, 0, (s.with == with ? main : root)[p], share);
+							});
 				});
 		}
 		planned = HOP;
@@ -335,7 +375,12 @@ namespace instrument
 			const int from = lines[i].from + (s.voiced ? 0 : closes ? 4 : -10), to = lines[i].to + (s.voiced ? (lines[i].sound.puffed ? static_cast<int>(SIGHS) : 0) : static_cast<int>(closes ? (lines[i].sound.puffed ? std::max(PUFF, late) : late) : lines[i].sound.puffed ? PUFF : -18.0));
 			if (ms < from || ms >= to)
 				continue;
-			double wanted = s.gap < 0.0 ? glottis.modal : s.gap > 0.0 && s.voiced ? std::max(s.gap, glottis.modal) : s.gap;
+			double wanted = 0.0;
+			lines[i].gestures([&](int sound, double share)
+			{
+				const auto &part = SpokenSounds::at(sound);
+				wanted += share * (part.gap < 0.0 ? glottis.modal : part.gap > 0.0 && part.voiced ? std::max(part.gap, glottis.modal) : part.gap);
+			});
 			if (s.voiced && lines[i].sound.puffed && ms >= lines[i].to)
 				wanted = std::max(SIGH, glottis.modal);
 			if (s.breathes && i > 0 && lines[i - 1].sound.sound >= 0)
@@ -398,10 +443,11 @@ namespace instrument
 			if (with == ShutBack && place < 31.0) // the back of a tongue shuts where the tongue is
 				place += 25.5 + 5.0 * std::clamp((top - 0.25) / 0.55, 0.0, 1.0) - 27.0;
 			const auto [slice, larger] = people::sliceOf(who, place);
-			if (const auto *loose = beating(with); loose != nullptr && amount > 0.0)
+			double roll = 0.0;
+			if (const auto *loose = beating(with, roll); loose != nullptr && amount > 0.0)
 			{
-				order.flutter = {slice, std::min(1.0, amount / THERE), loose->beats, loose->area > 0.0 ? LOOSE_REST : CLOSE_REST, 1.0 / larger};
-				stroke.width = std::max(stroke.width, widthOf(BEATING_ROOM * (who == 0 ? 1.0 : 0.8)));
+				order.flutter = {slice, roll * std::min(1.0, amount / THERE), loose->beats, loose->area > 0.0 ? LOOSE_REST : CLOSE_REST, 1.0 / larger};
+				stroke.width = std::max(stroke.width, roll * widthOf(BEATING_ROOM * (who == 0 ? 1.0 : 0.8)));
 			}
 			if (sided > 0.0 && with == edging)
 			{
@@ -425,7 +471,10 @@ namespace instrument
 		order.obstacle = 1.0;
 		for (int k = 0; k < count; ++k)
 			if (const int sound = lines[k].sound.sound; sound >= 0 && !SpokenSounds::at(sound).vowel && clock >= lines[k].from - 10 && clock < lines[k].to + 45)
-				order.obstacle = SpokenSounds::at(sound).obstacle * QUIETER[who];
+			{
+				order.obstacle = 0.0;
+				lines[k].gestures([&](int index, double share) { order.obstacle += share * SpokenSounds::at(index).obstacle * QUIETER[who]; });
+			}
 		order.piston = 0.0;
 		if (said && said->widens > 0.0) // the throat widens, so the folds keep beating
 		{

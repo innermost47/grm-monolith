@@ -18,7 +18,8 @@ namespace instrument
 			bool drawn = false;		// twice as long
 			bool placed = false;	// a vowel anywhere on the map (VowelMap); `which` is then the nearest that has a name
 			VowelSpot spot;
-			bool operator==(const Sound &o) const { return which == o.which && puffed == o.puffed && drawn == o.drawn && placed == o.placed && (!placed || spot == o.spot); }
+			std::int8_t shape = -1; // percent along this sound’s path, -1 follows the singer
+			bool operator==(const Sound &o) const { return which == o.which && shape == o.shape && puffed == o.puffed && drawn == o.drawn && placed == o.placed && (!placed || spot == o.spot); }
 			bool operator!=(const Sound &o) const { return !(*this == o); }
 		};
 		using Group = std::array<Sound, MOST>; // the first empty one ends it

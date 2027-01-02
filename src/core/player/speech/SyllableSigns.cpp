@@ -18,12 +18,20 @@ namespace instrument
 				sign << juce::String::charToString(LONG);
 			if (sound.placed)
 				sign << juce::String::charToString(AT) << static_cast<int>(sound.spot.across) << "," << static_cast<int>(sound.spot.down);
+			if (sound.shape >= 0)
+				sign << ":" << static_cast<int>(sound.shape);
 			return sign;
 		}
 
 		Syllable::Sound soundOf(juce::String sign)
 		{
 			Syllable::Sound sound;
+			const auto shape = sign.fromLastOccurrenceOf(":", false, false);
+			if (shape.isNotEmpty() && shape.length() <= 3 && shape.containsOnly("0123456789") && shape.getIntValue() <= 100)
+			{
+				sound.shape = static_cast<std::int8_t>(shape.getIntValue());
+				sign = sign.upToLastOccurrenceOf(":", false, false);
+			}
 			if (const auto spot = sign.fromFirstOccurrenceOf(juce::String::charToString(AT), false, false); spot.isNotEmpty())
 			{
 				sound.placed = true;

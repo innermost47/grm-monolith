@@ -88,6 +88,28 @@ namespace grmtest
 				std::string(overlap ? "overlapping keys" : "keys 20 ms apart") + " share a vibrato, then stop: " + words + ", " + std::to_string(low) + " to " + std::to_string(high) + " cents");
 		}
 
+		// One key, the same word and the same singer. Only the vowel gesture changes.
+		bool pronunciation()
+		{
+			const auto level = [](float close, int local)
+			{
+				Reader r("");
+				Phrase phrase;
+				phrase.spelling = Spelling::French;
+				phrase.notes = {{0.0, 1.0, 55, 0.7f}};
+				phrase.notes[0].word = WordReader::line("lait", phrase.spelling).front();
+				phrase.notes[0].word.sounds.vowels[0].shape = static_cast<std::int8_t>(local);
+				r.texts.set(0, KeyTextKeeper::read(phrase, 4.0));
+				r.set("voice_e_close", close);
+				r.desk.down(55);
+				r.desk.hear(0.55);
+				return r.desk.level(0.25);
+			};
+			const double open = level(0.0f, -1), closed = level(100.0f, -1), own = level(100.0f, 0);
+			return check(open > -70.0 && closed > -70.0 && std::abs(open - closed) > 0.01 && std::abs(open - own) < 0.001,
+				"when the keys sing lait, Close E changes the sound and a local zero restores it: " + std::to_string(open) + ", " + std::to_string(closed) + ", " + std::to_string(own) + " dB");
+		}
+
 		bool reads()
 		{
 			Reader r("ma lin\nso tek");
@@ -273,5 +295,5 @@ namespace grmtest
 		}
 	}
 
-	bool WordKeysTest::run() { return reads() & flows(true) & flows(false) & taps() & holds() & chords() & rests() & changes(); }
+	bool WordKeysTest::run() { return reads() & pronunciation() & flows(true) & flows(false) & taps() & holds() & chords() & rests() & changes(); }
 }

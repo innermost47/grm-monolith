@@ -17,6 +17,7 @@ namespace grmtest
 		constexpr double BAR = 4.0;
 		struct Case { const char *typed, *heard; };
 		constexpr Case FRENCH[] = {
+			{"lait rue", "l\xc9\x9b \xca\x81y"},
 			{"comme une lune", "k\xc9\x94m yn lyn"},
 			{"comment \xc3\xa7" "a manque", "k\xc9\x94-m\xc9\x91\xcc\x83 sa m\xc9\x91\xcc\x83k"},
 			{"com-ment u-ne lu-ne", "k\xc9\x94-m\xc9\x91\xcc\x83 y-n\xc9\x99 ly-n\xc9\x99"},

@@ -909,6 +909,10 @@ namespace instrument
 			addVoiceLine(p);
 			addSpeechManner(p);
 			addVoiceFlesh(p);
+			// A new gesture appends the controls of all four singers after the existing host parameters.
+			for (const auto &path : PRONUNCIATIONS)
+				for (int i = 0; i < NUM_MODULES; ++i)
+					p.push_back(ParamDef::Float(ParameterRegistry::modulePrefix(i) + path.id, path.name, 0.0f, 100.0f, 0.0f, "%"));
 			return p;
 		}();
 
