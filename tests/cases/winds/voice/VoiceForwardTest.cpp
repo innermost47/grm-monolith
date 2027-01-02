@@ -6,6 +6,8 @@
 #include <cstdio>
 #include <vector>
 #include "core/modules/ModuleControls.h"
+#include "core/player/Mouth.h"
+#include "core/player/MouthAnatomy.hpp"
 #include "core/player/speech/Feeling.h"
 #include "core/player/speech/Phrasing.h"
 #include "core/winds/VocalConstants.hpp"
@@ -120,6 +122,49 @@ namespace grmtest
 				& expect(calm.gap > 1.0 && calm.leak > 0.0 && calm.rim == 0.0, "calm lets air through") & expect(fury.rim > 0.0 && fury.breath > 1.0, "fury closes the rim of the larynx and pushes");
 		}
 
+		double opening(const MouthGesture &g) { return anatomy::JAW.at(g.jaw) + anatomy::LIPS.at(g.lips); }
+
+		MouthGesture sung(int who, const Syllable &word, double feeling, double lead)
+		{
+			auto network = std::make_unique<OrganNetwork>();
+			Diction mouth;
+			mouth.start(who, *network);
+			const auto felt = Feeling::of(feeling);
+			MouthGesture body;
+			body.larynx += felt.larynx;
+			mouth.hold(body, felt.jaw);
+			Utterance words;
+			words.begin(mouth, word, lead, SpeechManner{}.ready);
+			for (int ms = 0; ms < 600 && mouth.sound() != word.vowels[0].which; ++ms)
+				mouth.next({});
+			for (int ms = 0; ms < 150; ++ms)
+				mouth.next({});
+			return Mouth::pouting(mouth.next({}).organs);
+		}
+
+		bool gentle()
+		{
+			const auto re = syllable({"\xca\x81"}, {"\xc9\x99"}), dio = syllable({"d", "j"}, {"o"});
+			const auto peu = syllable({"p"}, {"\xc3\xb8"}), peur = syllable({"p"}, {"\xc5\x93"}, {"\xca\x81"});
+			bool ok = true;
+			for (int who = 0; who < SINGER_COUNT; ++who)
+				for (double lead : {Utterance::AT_ONCE, 0.25})
+				{
+					const auto soft = [&](const Syllable &word) { return sung(who, word, 0.0, lead); };
+					const auto relaxed = soft(re), closed = soft(peu), open = soft(peur);
+					ok &= relaxed.push < std::min(closed.push, open.push) && opening(closed) < opening(open);
+					for (const auto &word : {re, dio})
+					{
+						const auto neutral = sung(who, word, Feeling::PLAIN, lead), usual = sung(who, word, 0.15, lead), quiet = soft(word);
+						// The jaw still rises. Previously this cost both vowels 1.2 mm of opening.
+						ok &= quiet.jaw < usual.jaw && usual.jaw < neutral.jaw && quiet.lips > usual.lips && usual.lips > neutral.lips;
+						ok &= opening(quiet) > opening(neutral) - 0.01 && opening(usual) > opening(neutral) - 0.01;
+						ok &= quiet.push < neutral.push && (word.vowels[0].which != SpokenSounds::find("o") || quiet.push > closed.push);
+					}
+				}
+			return expect(ok, "a softer re or dio relaxes the lips as the jaw rises, keeping the vowel open and the round vowels distinct, live and on the beat");
+		}
+
 		bool shapesTheLine()
 		{
 			bool ok = true;
@@ -167,5 +212,5 @@ namespace grmtest
 		}
 	}
 
-	bool VoiceForwardTest::run() { return trills() & feels() & shapesTheLine() & saysWhy(); }
+	bool VoiceForwardTest::run() { return trills() & gentle() & feels() & shapesTheLine() & saysWhy(); }
 }

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 #include "core/engine/CoreConstants.hpp"
+#include "core/player/MouthAnatomy.hpp"
 #include "core/player/speech/People.hpp"
 #include "core/player/speech/SpokenSounds.h"
 #include "core/player/speech/VowelMap.h"
@@ -215,7 +216,13 @@ namespace instrument
 			}
 			goal[4] = std::clamp(there[4] + knobs.larynx - MouthGesture{}.larynx, 0.0, 1.0);
 		}
-		goal[0] = std::clamp(goal[0] + opened, 0.0, 1.0);
+		// The lower lip rides on the jaw. When a quiet singer raises it, the lips can give up some of their
+		// rounding to keep the vowel open (articulatory compensation, Maeda 1989). Stop at rest, never spread.
+		constexpr double RIDES = (anatomy::JAW.to - anatomy::JAW.from) / (anatomy::LIPS.to - anatomy::LIPS.from);
+		const double jaw = std::clamp(goal[0] + opened, 0.0, 1.0);
+		if (!itself && jaw < goal[0] && goal[3] < RESTS[3])
+			goal[3] = std::min(RESTS[3], goal[3] + (goal[0] - jaw) * RIDES);
+		goal[0] = jaw;
 		goal[3] = std::clamp(goal[3], 0.02, 1.0);
 		constexpr double GROWS[] = {0.45, 1.0, 0.4};
 		for (int q = 0; q < SpokenSound::ORGANS; ++q)
@@ -223,7 +230,7 @@ namespace instrument
 				network->claim(thirds[k], thirds[k + 1], q, std::clamp(goal[q] + past[q], 0.02, 1.05), share * firm[q] * GROWS[k]);
 		const int edge = std::min(static_cast<int>(0.22 * lasts), 45), from = a + edge, to = b - edge;
 		network->claim(from, to, 4, goal[4], share * 0.6);
-		constexpr double RIDES = 3.0 / 2.4, LEANS = -0.45; // the lips ride on the jaw: together they make the opening. So does the tongue: a high jaw asks less of it
+		constexpr double LEANS = -0.45; // a high jaw asks less of the tongue
 		network->relate(from, to, 3, 0, RIDES, goal[0] * RIDES + goal[3], share * 0.9);
 		network->relate(from, to, 2, 0, LEANS, goal[2] + LEANS * goal[0], share * 0.9);
 	}
