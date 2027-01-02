@@ -12,11 +12,13 @@ namespace instrument
 	public:
 		// `singer` sets this one apart from the rest of the section. `vibratoCents` 0 keeps the note straight.
 		void start(int singer, double hz, double vibratoCents, double sampleRate, double drifts = 1.0); // `drifts` 0: the nerves of that person already waver
-		// Another note on the same breath: the pitch slides there from where it is, and the vibrato comes again.
+		// Another note on the same breath: the pitch slides there from where it is, and words keep their vibrato across the slide.
 		void join(double hz, double vibratoCents);
 		void aim(double hz);
 		void draw(const PitchLine &wanted) { line = wanted; }
 		double held() const { return seconds - began; } // s, since the note began
+		double sung() const { return seconds - breath; } // s, across all notes on this breath
+		void inhale() { breath = seconds; }
 		void swing(double cents) { vibratoCents = cents; } // as wide as that from now on
 		// Frequency of the coming sample, Hz.
 		double next();
@@ -33,6 +35,7 @@ namespace instrument
 		double speed = 0.0;	  // octaves a second, of a drawn line
 		double slowness = 0.02; // s, its time constant
 		double seconds = 0.0; // since the singer began
+		double breath = 0.0;  // s, when this breath began
 		double began = 0.0;	  // s, when the note did
 		double swung = 0.0;	  // cents, of the vibrato now
 		double step = 0.0;	  // s between two refreshes

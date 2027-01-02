@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 Anthony Charretier
 #include "cases/winds/voice/WordKeysTest.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -54,6 +55,38 @@ namespace grmtest
 			KeyTexts texts;
 			MouthDesk desk;
 		};
+
+		// The second key is too young for a new vibrato. Measure the one carried over from the first.
+		bool flows(bool overlap)
+		{
+			Reader r("ma li", Voicing::MonoLegato);
+			r.set(vocal::TIED_KEYS_ID, 0.0f);
+			r.set(vocal::VIBRATO_ID, 90.0f);
+			r.desk.down(55);
+			r.desk.hear(overlap ? 1.9 : 1.88);
+			if (!overlap)
+			{
+				r.desk.up(55);
+				r.desk.hear(0.02);
+			}
+			r.desk.down(57);
+			if (overlap)
+				r.desk.up(55);
+			r.desk.hear(0.25);
+			double low = 1e6, high = -1e6;
+			for (int i = 0; i < 12; ++i)
+			{
+				r.desk.hear(0.02);
+				const double cents = r.desk.off(57, 0.05, 1);
+				low = std::min(low, cents);
+				high = std::max(high, cents);
+			}
+			const auto words = r.desk.said();
+			r.desk.up(57);
+			r.desk.hear(0.6);
+			return check(words == "mali" && high > 20.0 && low < -20.0 && high - low < 260.0 && r.desk.over(),
+				std::string(overlap ? "overlapping keys" : "keys 20 ms apart") + " share a vibrato, then stop: " + words + ", " + std::to_string(low) + " to " + std::to_string(high) + " cents");
+		}
 
 		bool reads()
 		{
@@ -240,5 +273,5 @@ namespace grmtest
 		}
 	}
 
-	bool WordKeysTest::run() { return reads() & taps() & holds() & chords() & rests() & changes(); }
+	bool WordKeysTest::run() { return reads() & flows(true) & flows(false) & taps() & holds() & chords() & rests() & changes(); }
 }

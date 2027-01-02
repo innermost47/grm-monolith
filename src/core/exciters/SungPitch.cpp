@@ -41,7 +41,7 @@ namespace instrument
 		vibratoCents = depth;
 		drifting = drifts;
 		offset = vocal::DRIFT_SINGER_OFFSET * singer;
-		seconds = began = swung = 0.0;
+		seconds = breath = began = swung = 0.0;
 		target = std::log2(hz);
 		current = target - (line.drawn ? line.scoop : vocal::SCOOP_CENTS) / CENTS_PER_OCTAVE;
 		speed = 0.0;
@@ -81,7 +81,9 @@ namespace instrument
 		double drift = 0.0;
 		for (double rate : vocal::DRIFT_RATES_HZ)
 			drift += std::sin(2.0 * PI * rate * (seconds + offset));
-		const double grown = std::clamp((seconds - began - (line.drawn ? BLOOMS : vocal::VIBRATO_DELAY_SECONDS)) / (line.drawn ? BLOOM : vocal::VIBRATO_GROWTH_SECONDS), 0.0, 1.0);
+		// A new target changes the slide time. Only a new breath starts the vibrato of a sung line again.
+		const double elapsed = line.drawn ? sung() : held();
+		const double grown = std::clamp((elapsed - (line.drawn ? BLOOMS : vocal::VIBRATO_DELAY_SECONDS)) / (line.drawn ? BLOOM : vocal::VIBRATO_GROWTH_SECONDS), 0.0, 1.0);
 		const double settled = line.drawn ? grown * grown * (3.0 - 2.0 * grown) : grown;
 		const double wanted = settled * vibratoCents;
 		swung = wanted > swung ? wanted : wanted + (swung - wanted) * slideKeep; // it goes out with the slide

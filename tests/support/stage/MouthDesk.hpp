@@ -75,14 +75,14 @@ namespace grmtest
 				sum += *i * *i / (last * RATE);
 			return 10.0 * std::log10(sum);
 		}
-		double off(int note, double last = 0.06) const // cents
+		double off(int note, double last = 0.06, int windows = 9) const // cents
 		{
 			const double hz = 440.0 * std::pow(2.0, (note - 69) / 12.0);
 			double sum = 0.0; // over a vibrato
-			for (int k = 0; k < 9; ++k)
+			for (int k = 0; k < windows; ++k)
 			{
 				const auto end = heard.end() - static_cast<std::ptrdiff_t>(0.02 * k * RATE);
-				sum += 1200.0 * std::log2(PitchDetector::detect({end - static_cast<std::ptrdiff_t>(last * RATE), end}, RATE, hz) / hz) / 9.0;
+				sum += 1200.0 * std::log2(PitchDetector::detect({end - static_cast<std::ptrdiff_t>(last * RATE), end}, RATE, hz) / hz) / windows;
 			}
 			return sum;
 		}

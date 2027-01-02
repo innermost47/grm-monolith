@@ -125,9 +125,15 @@ namespace grmtest
 				const auto [low, high] = std::minmax_element(held.notes.begin() + static_cast<std::ptrdiff_t>(from * RATE), held.notes.begin() + static_cast<std::ptrdiff_t>(to * RATE));
 				return 50.0 * (*high - *low);
 			};
+			held.pitch.join(hz(59), 30.0);
+			held.hear(0.35);
+			const bool carried = Phrasing::swell(held.pitch.sung()) < 0.01 && std::abs(held.pitch.held() - 0.35) < 0.002;
+			held.pitch.inhale();
+			held.hear(0.35);
 			Drawn under(0.1, 0.0, 60.0);
 			under.hear(0.6);
 			bool ok = check(swing(0.0, 0.5) < 1.0 && swing(0.7, 0.9) < 12.0 && std::abs(swing(2.2, 2.9) - 30.0) < 2.0, "the vibrato comes late, and opens little by little (" + std::to_string(swing(0.7, 0.9)) + ", then " + std::to_string(swing(2.2, 2.9)) + " cents)");
+			ok &= check(carried && Phrasing::swell(held.pitch.sung()) > 0.25 && swing(3.5, 3.7) < 1.0, "a slide keeps the breath, an inhalation renews the swell and lets the vibrato rest");
 			ok &= check(std::abs(under.notes.front() - 56.4) < 0.02 && std::abs(under.notes.back() - 57.0) < 0.02, "a scoop starts under the note and reaches it");
 			return ok & check(Phrasing::swell(0.0) == 0.0 && Phrasing::swell(0.35) > 0.25 && Phrasing::swell(2.0) < 0.02, "the breath opens, then thins");
 		}

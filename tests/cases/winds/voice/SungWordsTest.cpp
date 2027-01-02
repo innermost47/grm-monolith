@@ -160,6 +160,27 @@ namespace grmtest
 			return check(one.when("s", 1) < 2.0 && one.when("s", 1) > 1.6 && std::abs(one.when("a", 2) - 2.0) < 0.08 && one.when("s", 2) < 4.0, "the first word of a loop begins before it comes round");
 		}
 
+		// The same change of pitch with and without a rest. Only the joined notes share the vibrato.
+		bool flows()
+		{
+			const auto range = [](bool joined)
+			{
+				Singer singer;
+				const double start = joined ? 4.0 : 6.0;
+				singer.sing(song("ma _", {{0.0, 4.0, 55}, {start, 1.0, 57}}, 8.0), start + 1.0);
+				double low = 1e6, high = -1e6;
+				for (int i = 0; i < 10; ++i)
+				{
+					const double cents = singer.off(57, start + 0.47 + 0.04 * i);
+					low = std::min(low, cents);
+					high = std::max(high, cents);
+				}
+				return high - low;
+			};
+			const double joined = range(true), apart = range(false);
+			return check(joined > apart + 15.0 && joined < 150.0 && apart >= 0.0, "the roll keeps a vowel swinging until a rest: " + std::to_string(joined) + " vs " + std::to_string(apart) + " cents");
+		}
+
 		bool holdsOn()
 		{
 			Singer one;
@@ -217,6 +238,7 @@ namespace grmtest
 		ok &= onTheBeat();
 		ok &= goesRound();
 		ok &= holdsOn();
+		ok &= flows();
 		ok &= without();
 		return ok & quietly();
 	}

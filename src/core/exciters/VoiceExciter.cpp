@@ -213,6 +213,9 @@ namespace instrument
 			singers[v].lean(punch);
 			if (plan.style == vocal::Words)
 			{
+				// A consonant or a change of key can interrupt the sound without ending the breath.
+				if (singers[v].chest().inhaling() || !envelope.isActive())
+					pitch[v].inhale();
 				const auto felt = Feeling::of(plan.feeling);
 				const double ending = plan.phrasing * Phrasing::ending(c.bars), last = std::exp2(Phrasing::OPENS * ending);
 				auto organs = c.organs;
@@ -221,7 +224,7 @@ namespace instrument
 				mouth.says().hold(organs, felt.jaw);
 				mouth.speaks(plan.manner);
 				mouth.madeOf(plan.flesh);
-				singers[v].lean(punch + plan.phrasing * (Phrasing::hand(c.bars) + Phrasing::swell(pitch[v].held())));
+				singers[v].lean(punch + plan.phrasing * (Phrasing::hand(c.bars) + Phrasing::swell(pitch[v].sung())));
 				singers[v].say(mouth, {stretched[v], std::pow(gap / (smaller * vocal::GAP_EASY), vocal::GAP_PARTS) * felt.gap * last, plan.leak + felt.leak, large, felt.unlike, squeeze.rate, squeeze.apart * smaller, felt.rim, felt.rimmed * smaller, 1.0, std::exp2(vocal::HEAVIEST * (2.0 * heavy - 1.0))},
 					(effort + std::max(0.0, loud - effort) * felt.effort) * felt.breath * (1.0 - Phrasing::FALLS * ending), c.tractLength);
 				continue;
